@@ -1,0 +1,6 @@
+.tmp
+.direnv/
+__pycache__/
+.ruff_cache
+/result
+/result-*
