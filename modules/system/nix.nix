@@ -1,7 +1,21 @@
 {
   flake.modules.nixos.system = {
     programs.nh.enable = true;
+    systemd.services.nix-gc.serviceConfig = {
+      Nice = 15;
+      IOSchedulingClass = "idle";
+    };
     nix = {
+      gc = {
+        automatic = true;
+        dates = "Sun 22:00";
+        randomizedDelaySec = "1h";
+      };
+      optimise = {
+        automatic = true;
+        dates = "Sat 22:00";
+      };
+
       settings = {
         use-xdg-base-directories = true;
         experimental-features = [
