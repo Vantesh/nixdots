@@ -1,0 +1,5 @@
+[
+  "compress=zstd"
+  "noatime"
+  "nodiscard"
+]
