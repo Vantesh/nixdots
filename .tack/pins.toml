@@ -1,0 +1,19 @@
+[shorturls]
+gh = "github:{path}"
+nixos = "https://channels.nixos.org/{path}/nixexprs.tar.zst"
+
+[all_follow]
+nixpkgs = "nixpkgs"
+nixpkgs-lib = "nixpkgs"
+
+[inputs.core.nixpkgs]
+url = "nixos:nixos-unstable"
+
+[inputs.core.flake-parts]
+url = "gh:hercules-ci/flake-parts"
+
+[inputs.core.home-manager]
+url = "gh:nix-community/home-manager/master"
+
+[tack]
+recomposable = true
