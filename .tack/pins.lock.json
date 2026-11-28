@@ -2,6 +2,7 @@
   "$declared": {
     "flake-parts": "github:hercules-ci/flake-parts",
     "home-manager": "github:nix-community/home-manager/master",
+    "modern-glass": "github:Demetter/ModernGlass",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
   },
   "flake-parts": {
@@ -20,6 +21,19 @@
     "rev": "095fef2f265c3c0da4fe315efba8f8a04495ab34",
     "narHash": "sha256-X6xa6sGA7RnJQuZGbFMC+K+KToWAlBDCCjJXfTwEPsw=",
     "lastModified": 1793193205,
+    "public": true
+  },
+  "modern-glass": {
+    "type": "github",
+    "owner": "Demetter",
+    "repo": "ModernGlass",
+    "rev": "f55b6f77419576c38fa1d5d4095ae48e9c1c3495",
+    "narHash": "sha256-LJtLMrMHY6fSIWJj8TQrFu8HVPZivUum2NgfrImVpyk=",
+    "lastModified": 1795805431,
+    "archive": {
+      "hash": "sha256-IQaPUX8WrIY1nE4FsSqv0JGHJBoLkgKe/f6tgfu6OSQ=",
+      "outHash": "sha256-VPcRx8YR1WV/ceP1LuWizud0L/5i7erTe67M4VyfCVw="
+    },
     "public": true
   },
   "nixpkgs": {

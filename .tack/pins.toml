@@ -15,5 +15,9 @@ url = "gh:hercules-ci/flake-parts"
 [inputs.core.home-manager]
 url = "gh:nix-community/home-manager/master"
 
+[inputs.desktop.modern-glass]
+url = "gh:Demetter/ModernGlass"
+type = "fetch"
+
 [tack]
 recomposable = true
