@@ -177,6 +177,26 @@ in
         '';
       };
     };
+
+    # passwd replaces shadow by rename, so a file bind mount would break it.
+    security.pam.services.passwd.rules.password = {
+      unix.control = lib.mkForce "requisite";
+      persist = {
+        order = config.security.pam.services.passwd.rules.password.unix.order + 1;
+        control = "required";
+        modulePath = "${pkgs.pam}/lib/security/pam_exec.so";
+        args = [
+          "seteuid"
+          (toString (
+            pkgs.writeShellScript "persist-password" ''
+              # nixos-install runs passwd in a chroot before the seed step.
+              test -e /run/booted-system || exit 0
+              exec ${save}
+            ''
+          ))
+        ];
+      };
+    };
     systemd = {
       # A failed bind mount must not silently send writes to disposable root.
       targets.local-fs.unitConfig.RequiresMountsFor = map (d: d.directory) directories;
