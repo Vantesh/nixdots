@@ -13,6 +13,9 @@ url = "nixos:nixos-unstable"
 url = "gh:nix-community/lanzaboote"
 tag = "v{version}"
 
+[inputs.core.preservation]
+url = "gh:nix-community/preservation"
+
 [inputs.core.flake-parts]
 url = "gh:hercules-ci/flake-parts"
 

@@ -4,7 +4,8 @@
     "home-manager": "github:nix-community/home-manager/master",
     "lanzaboote": "github:nix-community/lanzaboote",
     "modern-glass": "github:Demetter/ModernGlass",
-    "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
+    "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
+    "preservation": "github:nix-community/preservation"
   },
   "flake-parts": {
     "type": "github",
@@ -54,5 +55,14 @@
     "rev": "0bb2eedc20e4739f29e8045034f2828ad7054f8f",
     "narHash": "sha256-us2GRWGXbOQpN1blyJGvmdx+g4bv9GoFYq5iiOHRiZ8=",
     "lastModified": 1793540411
+  },
+  "preservation": {
+    "type": "github",
+    "owner": "nix-community",
+    "repo": "preservation",
+    "rev": "00be7f7dd1a11ae0605386f2272288de7cf33abe",
+    "narHash": "sha256-s/A2rSO2Ndf8Y5yiouesnI/3Zkn9pmVGF2NxFxOUvx8=",
+    "lastModified": 1792953443,
+    "public": true
   }
 }
