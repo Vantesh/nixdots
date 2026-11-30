@@ -111,6 +111,11 @@ in
     environment.etc."stark/persistence.json".text = builtins.toJSON (
       lib.listToAttrs (map (d: lib.nameValuePair d.directory d.mode) directories)
     );
+    # Replace only systemd's two age rules. Keep its private-directory exclusions.
+    environment.etc."tmpfiles.d/tmp.conf".text = ''
+      d /tmp 1777 root root 3d
+      d /var/tmp 1777 root root 30d
+    '';
     boot.initrd.systemd = {
       storePaths = [ "${pkgs.util-linux}/bin/findmnt" ];
       targets.initrd.unitConfig.RequiresMountsFor = map (path: "/sysroot${path}") (
