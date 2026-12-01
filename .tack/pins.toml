@@ -13,6 +13,10 @@ url = "nixos:nixos-unstable"
 url = "gh:nix-community/lanzaboote"
 tag = "v{version}"
 
+[inputs.core.disko]
+url = "gh:nix-community/disko"
+tag = "v{version}"
+
 [inputs.core.preservation]
 url = "gh:nix-community/preservation"
 
