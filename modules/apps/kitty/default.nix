@@ -3,12 +3,19 @@
     {
       pkgs,
       lib,
+      osConfig,
       centeredFloat,
       launchBinding,
       ...
     }:
     {
       home.packages = [ pkgs.kitty ];
+      programs.noctalia.settings.theme.templates.user.kitty = {
+        # The built-in hook touches kitty.conf, a read-only Home Manager link.
+        input_path = "${osConfig.programs.noctalia.package}/share/noctalia/assets/templates/kitty/kitty.conf";
+        output_path = "$XDG_CONFIG_HOME/kitty/themes/noctalia.conf";
+        post_hook = "pkill -USR1 -x kitty || true";
+      };
       wayland.windowManager.hyprland.settings = {
         bind = [
           (launchBinding "SUPER + SHIFT + RETURN"
