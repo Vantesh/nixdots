@@ -2,6 +2,7 @@
   flake.modules.homeManager.desktop =
     {
       pkgs,
+      lib,
       ...
     }:
     {
@@ -12,6 +13,7 @@
       };
       xdg.configFile = {
         "kitty/kitty.conf".text = builtins.readFile ./kitty.conf;
+        "kitty/open-actions.conf".text = lib.mkBefore (builtins.readFile ./open-actions.conf);
       };
     };
 }
