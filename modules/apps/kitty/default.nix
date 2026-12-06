@@ -3,10 +3,25 @@
     {
       pkgs,
       lib,
+      centeredFloat,
+      launchBinding,
       ...
     }:
     {
       home.packages = [ pkgs.kitty ];
+      wayland.windowManager.hyprland.settings = {
+        bind = [
+          (launchBinding "SUPER + SHIFT + RETURN"
+            "xdg-terminal-exec --app-id='kitty.FloatingTerm' --title='FloatingTerm'"
+            "Toggle floating terminal"
+          )
+        ];
+        window_rule = [
+          (centeredFloat "floating-terminals" {
+            initial_class = "^kitty\\.(FloatingTerm|SystemUpdate)$";
+          } "0.8" "0.8")
+        ];
+      };
       xdg.terminal-exec = {
         enable = true;
         settings.default = [ "kitty.desktop" ];
