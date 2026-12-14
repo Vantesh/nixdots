@@ -29,6 +29,11 @@ url = "gh:nix-community/home-manager/master"
 [inputs.tooling.nix-index-database]
 url = "gh:nix-community/nix-index-database"
 
+[inputs.desktop.luciole]
+url = "gh:noctalia-dev/luciole"
+tag = "v{version}"
+exclude_follow = ["nixpkgs"]
+
 [inputs.desktop.modern-glass]
 url = "gh:Demetter/ModernGlass"
 type = "fetch"
