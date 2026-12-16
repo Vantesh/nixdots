@@ -58,6 +58,15 @@
             displays.primary
             displays.secondary
           ];
+          bind = lib.mkAfter [
+            {
+              _args = [
+                "SUPER + F12"
+                (lib.generators.mkLuaInline ''require("movie_mode").toggle'')
+                { description = "Toggle movie mode"; }
+              ];
+            }
+          ];
           workspace_rule = [
             {
               workspace = "w[tv1]";
@@ -77,6 +86,10 @@
         extraLuaFiles = {
           workspaces = {
             content = ./workspaces.lua;
+            autoLoad = false;
+          };
+          movie_mode = {
+            content = ./movie_mode.lua;
             autoLoad = false;
           };
           displays = {
