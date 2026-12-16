@@ -134,6 +134,21 @@
         autoLoad = false;
       };
       wayland.windowManager.hyprland.settings = {
+        gameMode._var = {
+          general = {
+            gaps_in = 0;
+            gaps_out = 0;
+            border_size = 1;
+          };
+          animations.enabled = false;
+          decoration = {
+            rounding = 0;
+            active_opacity = 1;
+            inactive_opacity = 1;
+            shadow.enabled = false;
+            blur.enabled = false;
+          };
+        };
         bind = [
           (bind "SUPER + RETURN" (launch "xdg-terminal-exec") "Open terminal")
           (bind "SUPER + L" (launch "loginctl lock-session $XDG_SESSION_ID") "Lock screen")
@@ -178,6 +193,7 @@
           (bind "SUPER + bracketright" "hl.dsp.group.next()" "Next tab in group")
 
           (bind "SUPER + SHIFT + R" "hl.dsp.reload_config()" "Reload Hyprland config")
+          (bind "SUPER + F1" "runtime.game_mode(gameMode)" "Toggle game mode")
           (repeatKey "SUPER + equal" "runtime.zoom(1.1)" "Zoom in")
           (repeatKey "SUPER + minus" "runtime.zoom(1 / 1.1)" "Zoom out")
           (repeatKey "SUPER + BackSpace" "runtime.zoom()" "Reset zoom")

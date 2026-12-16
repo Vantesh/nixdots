@@ -122,6 +122,20 @@ function M.watch_layout()
   }, update)
 end
 
+function M.game_mode(settings)
+  local enabled = false
+  return function()
+    enabled = not enabled
+    if enabled then
+      hl.config(settings)
+      M.notify("Gamemode", "Animations and blur disabled")
+    else
+      hl.dispatch(hl.dsp.reload_config())
+      M.notify("Gamemode", "Default settings restored")
+    end
+  end
+end
+
 function M.zoom(factor)
   return function()
     local value = 1
