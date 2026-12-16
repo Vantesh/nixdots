@@ -1,5 +1,6 @@
 complete -c stark -f
 complete -c stark -s h -l help -d 'Show help'
+complete -c stark -n __fish_use_subcommand -a status -d 'Check system health and checkout'
 complete -c stark -n __fish_use_subcommand -a gen -d 'List and manage system generations'
 
 set -l gen '__fish_seen_subcommand_from gen; and test (count (commandline -opc)) -eq 2'

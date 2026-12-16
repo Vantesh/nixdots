@@ -35,6 +35,16 @@ def profile(tmp_path, monkeypatch):
     return profile
 
 
+def test_kernel_parameter_change_only(profile):
+    for part in ("kernel", "initrd", "kernel-modules"):
+        (stark.BOOTED / part).symlink_to(stark.ACTIVE / part)
+    for system in (stark.BOOTED, stark.ACTIVE):
+        (system / "kernel-params").write_text("quiet")
+    assert not stark.kernel_changed()
+    (stark.ACTIVE / "kernel-params").write_text("debug")
+    assert stark.kernel_changed()
+
+
 def test_preview_compares_selected_generation_across_gaps(profile, tmp_path):
     with patch("subprocess.run") as run:
         stark.diff([])

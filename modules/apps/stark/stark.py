@@ -1,6 +1,7 @@
 """Maintain the local NixOS checkout and system profile."""
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -17,6 +18,27 @@ EFIVARS = Path("/sys/firmware/efi/efivars")
 
 def log(message: str) -> None:
     print(f"stark: {message}", file=sys.stderr)
+
+
+def enter_checkout() -> None:
+    checkout = Path(os.environ.get("NH_OS_FLAKE") or ROOT)
+    os.chdir(checkout)
+    os.environ.pop("TACK_DIR", None)
+    for name in subprocess.check_output(
+        ["git", "rev-parse", "--local-env-vars"], text=True
+    ).split():
+        os.environ.pop(name, None)
+    paths = subprocess.check_output(
+        ["git", "rev-parse", "--show-toplevel", "--absolute-git-dir"], text=True
+    ).splitlines()
+    if Path(".git").is_symlink() or paths != [str(checkout), str(checkout / ".git")]:
+        sys.exit(f"Expected a Git checkout at {checkout}.")
+
+
+def pins_changed() -> bool:
+    return bool(
+        subprocess.check_output(["git", "status", "--porcelain", "-unormal", "--", ".tack/"])
+    )
 
 
 def system_generations() -> tuple[dict[int, Path], int]:
@@ -76,9 +98,95 @@ def diff(numbers: list[int]) -> None:
     subprocess.run(["dix", "diff", "--full", *paths], check=True)
 
 
+def efi_overrides() -> str | None:
+    try:
+        variables = os.listdir(EFIVARS)
+    except OSError:
+        return "unavailable"
+    if not variables or not EFIVARS.is_mount():
+        return "unavailable"
+    names = ("LoaderEntryDefault", "LoaderEntryOneShot", "LoaderEntryPreferred")
+    guid = "4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
+    return ", ".join(name for name in names if f"{name}-{guid}" in variables) or None
+
+
+def failed_units(scope: str) -> str:
+    result = subprocess.run(
+        ["systemctl", f"--{scope}", "--failed", "--plain", "--no-legend", "--no-pager"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode:
+        return "unavailable"
+    return (
+        ", ".join(line.split()[0] for line in result.stdout.splitlines() if line.strip()) or "none"
+    )
+
+
+def kernel_changed() -> bool:
+    if (BOOTED / "kernel-params").read_bytes() != (ACTIVE / "kernel-params").read_bytes():
+        return True
+    return any(
+        (BOOTED / part).resolve() != (ACTIVE / part).resolve()
+        for part in ("kernel", "initrd", "kernel-modules")
+    )
+
+
+def source_revision(system: Path) -> str:
+    try:
+        return (system / "stark-source").read_text().strip()
+    except (OSError, UnicodeError):
+        return "unknown"
+
+
+def deployed_source(system: Path) -> str:
+    label, _, digest = source_revision(system).partition(":sha256-")
+    if label.endswith("-dirty"):
+        label = f"{label[:12]}-dirty"
+    if digest:
+        return f"{label}:{digest[:12]}"
+    return label[:12] or "unknown"
+
+
+def print_generations(roles: dict[int, list[str]]) -> None:
+    summary = " | ".join(f"{n} ({', '.join(tags)})" for n, tags in roles.items() if tags)
+    print("Generations:", summary)
+    if not any("active" in tags for tags in roles.values()):
+        print("Active system: temporary (no matching generation)")
+    sources: dict[str, list[str]] = {}
+    for role, system in (("active", ACTIVE), ("booted", BOOTED), ("profile", PROFILE)):
+        sources.setdefault(deployed_source(system), []).append(role)
+    print("Sources:", " | ".join(f"{'/'.join(tags)} {src}" for src, tags in sources.items()))
+
+
+def system_status() -> None:
+    generations, number = system_generations()
+    roles = generation_roles(generations, number)
+    print_generations(roles)
+    if "active" not in roles[number]:
+        print("The Nix profile differs from the active system.")
+    print("EFI boot entry overrides:", efi_overrides() or "none")
+    print("Kernel changes since boot (active system):", "yes" if kernel_changed() else "no")
+    for scope in ("system", "user"):
+        print(f"Failed {scope} units:", failed_units(scope))
+
+
+def status() -> None:
+    system_status()
+    enter_checkout()
+    branch, *changes = subprocess.check_output(["git", "status", "-sb"], text=True).splitlines()
+    print(f"Checkout: {branch.removeprefix('## ')} ({len(changes)} changes)")
+    if pins_changed():
+        print("Update blocked: commit or stash changes in .tack/")
+
+
 def command_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stark", description=__doc__)
     commands = parser.add_subparsers(required=True)
+    commands.add_parser(
+        "status", help="Check generations, sources, boot overrides, failed units and checkout"
+    ).set_defaults(run=status)
     gen = commands.add_parser("gen", help="List and manage system generations")
     gen.set_defaults(run=list_generations)
     actions = gen.add_subparsers()
