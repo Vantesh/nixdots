@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from pathlib import Path
@@ -68,6 +69,54 @@ def print_config(files: dict[str, list[Path]], app: str) -> None:
     for path in files[app]:
         print(f"==> {path} <==")
         print(path.read_text())
+
+
+def set_icon(path: str) -> None:
+    subprocess.run(
+        [
+            "busctl",
+            "call",
+            "org.freedesktop.Accounts",
+            f"/org/freedesktop/Accounts/User{os.getuid()}",
+            "org.freedesktop.Accounts.User",
+            "SetIconFile",
+            "s",
+            path,
+        ],
+        check=True,
+    )
+
+
+def avatar(username: str | None, clear: bool) -> None:
+    if clear:
+        set_icon("")
+        return
+    if not username or not re.fullmatch(r"[a-zA-Z0-9-]{1,39}", username):
+        sys.exit("Expected a GitHub username.")
+    with tempfile.TemporaryDirectory() as directory:
+        image = Path(directory) / "avatar"
+        subprocess.run(
+            [
+                "curl",
+                "--fail",
+                "--silent",
+                "--show-error",
+                "--location",
+                "--proto",
+                "=https",
+                "--max-time",
+                "30",
+                "--max-filesize",
+                "1048576",
+                "--output",
+                image,
+                f"https://github.com/{username}.png?size=256",
+            ],
+            check=True,
+        )
+        if not image.read_bytes().startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")):
+            sys.exit("Expected a JPEG or PNG avatar from GitHub.")
+        set_icon(str(image))
 
 
 def enter_checkout() -> None:
@@ -278,6 +327,11 @@ def status() -> None:
 def command_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stark", description=__doc__)
     commands = parser.add_subparsers(required=True)
+    icon = commands.add_parser("avatar", help="Set your avatar from GitHub or clear it")
+    source = icon.add_mutually_exclusive_group(required=True)
+    source.add_argument("username", nargs="?", help="GitHub username")
+    source.add_argument("--clear", action="store_true", help="Remove your avatar")
+    icon.set_defaults(run=avatar)
     config = commands.add_parser("config", help="Inspect installed application configuration")
     config.add_argument("app", nargs="?", help="Application name (default: browse with Television)")
     config.add_argument("--list", dest="list_apps", action="store_true", help="List applications")

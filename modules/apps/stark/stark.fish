@@ -1,5 +1,7 @@
 complete -c stark -f
 complete -c stark -s h -l help -d 'Show help'
+complete -c stark -n __fish_use_subcommand -a avatar -d 'Set your avatar from GitHub'
+complete -c stark -n '__fish_seen_subcommand_from avatar; and test (count (commandline -opc)) -eq 2' -l clear -d 'Remove your avatar'
 complete -c stark -n __fish_use_subcommand -a update -d 'Update Tack pins and check without activating'
 set -l update '__fish_seen_subcommand_from update; and not __fish_seen_subcommand_from -- --list'
 complete -c stark -n "$update" -a '(stark update --list)'
