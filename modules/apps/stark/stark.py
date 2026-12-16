@@ -58,11 +58,35 @@ def list_generations() -> None:
         print(f"{number}\t{date}  {', '.join(roles[number])}".rstrip())
 
 
+def diff(numbers: list[int]) -> None:
+    generations, profile = system_generations()
+    if len(numbers) > 2 or not all(n in generations for n in numbers):
+        sys.exit("Specify up to two existing generations. See: stark gen")
+    if len(numbers) < 2:
+        selected = numbers[0] if numbers else profile
+        ids = list(generations)
+        index = ids.index(selected)
+        if not index:
+            if numbers:
+                print("Oldest generation")
+                return
+            sys.exit("No previous system generation.")
+        numbers = [ids[index - 1], selected]
+    paths = [generations[n].resolve(strict=True) for n in numbers]
+    subprocess.run(["dix", "diff", "--full", *paths], check=True)
+
+
 def command_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stark", description=__doc__)
     commands = parser.add_subparsers(required=True)
     gen = commands.add_parser("gen", help="List and manage system generations")
     gen.set_defaults(run=list_generations)
+    actions = gen.add_subparsers()
+    compare = actions.add_parser(
+        "diff", help="Compare two generations or a selected generation with its predecessor"
+    )
+    compare.add_argument("numbers", type=int, nargs="*", metavar="GEN")
+    compare.set_defaults(run=diff)
     return parser
 
 

@@ -18,6 +18,7 @@
       };
       cli = pkgs.writeShellScript "stark" ''
         export NH_OS_FLAKE=${lib.escapeShellArg config.home.sessionVariables.NH_OS_FLAKE}
+        export PATH=${pkgs.dix}/bin:$PATH
         exec ${pkgs.python3}/bin/python3 -I ${source}/${lib.path.removePrefix root script} "$@"
       '';
     in

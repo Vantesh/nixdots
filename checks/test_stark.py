@@ -1,0 +1,41 @@
+import os
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from modules.apps.stark import stark
+
+
+@pytest.fixture
+def profile(tmp_path, monkeypatch):
+    profiles = tmp_path / "profiles"
+    profiles.mkdir()
+    for number in (1, 2, 3, 4, 31, 32, 33, 34, 35, 36):
+        target = tmp_path / str(number)
+        target.mkdir()
+        (profiles / f"system-{number}-link").symlink_to(target)
+    profile = profiles / "system"
+    profile.symlink_to("system-31-link")
+    (profile / "bin").mkdir()
+    boot = profile / "bin/switch-to-configuration"
+    boot.write_text('#!/bin/sh\ntest "$1" = boot && : > "$0.refreshed"\n')
+    boot.chmod(0o700)
+    monkeypatch.setattr(stark, "PROFILE", profile)
+    monkeypatch.setattr(stark, "ACTIVE", tmp_path / "3")
+    monkeypatch.setattr(stark, "BOOTED", tmp_path / "1")
+    efivars = tmp_path / "efivars"
+    efivars.mkdir()
+    (efivars / "LoaderEntrySelected-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f").touch()
+    monkeypatch.setattr(stark, "EFIVARS", efivars)
+    monkeypatch.setattr(Path, "is_mount", lambda path: path == efivars)
+    monkeypatch.setenv("NIX_REMOTE", "dummy://")
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    monkeypatch.setattr("builtins.input", lambda _: "y")
+    return profile
+
+
+def test_preview_compares_selected_generation_across_gaps(profile, tmp_path):
+    with patch("subprocess.run") as run:
+        stark.diff([])
+        assert run.call_args.args[0][-2:] == [tmp_path / "4", tmp_path / "31"]
