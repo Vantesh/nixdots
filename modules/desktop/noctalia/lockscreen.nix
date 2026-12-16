@@ -1,6 +1,11 @@
 {
   flake.modules.homeManager.desktop = { lib, osConfig, ... }: {
     programs.noctalia.settings = {
+      lockscreen = {
+        blur_intensity = 0.75;
+        tint_intensity = 0.60;
+        transition = [ "disc" ];
+      };
       idle =
         let
           inherit (osConfig.systemd.sleep.settings.Sleep) AllowHibernation;
