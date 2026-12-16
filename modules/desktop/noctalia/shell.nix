@@ -23,6 +23,10 @@
         touch "$out"
       '';
       system.checks = [ config.system.build.noctaliaCheck ];
+
+      # Noctalia's clear command preserves pinned entries.
+      systemd.user.services.noctalia.serviceConfig.ExecStop =
+        "-${config.programs.noctalia.package}/bin/noctalia msg clipboard-clear";
     };
 
   flake.modules.homeManager.desktop =
