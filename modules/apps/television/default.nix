@@ -65,6 +65,29 @@
               };
             }
             // {
+              stark-config = {
+                metadata = {
+                  name = "stark-config";
+                  description = "Inspect installed application configuration";
+                  requirements = [ "stark" ];
+                };
+                source.command = "stark config --list";
+                preview.command = "stark config '{}'";
+              };
+              nixos-generations = {
+                metadata = {
+                  name = "nixos-generations";
+                  description = "Compare each generation with the previous available one";
+                  requirements = [ "stark" ];
+                };
+                source = {
+                  command = "stark gen | tac";
+                  display = ''{split:\t:0}  {split:\t:1}'';
+                  output = ''{split:\t:0}'';
+                  no_sort = true;
+                };
+                preview.command = ''stark gen diff {split:\t:0}'';
+              };
             };
         };
       };
