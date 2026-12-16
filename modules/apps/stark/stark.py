@@ -1,6 +1,7 @@
 """Maintain the local NixOS checkout and system profile."""
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from collections.abc import Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).parents[3]
@@ -324,6 +326,60 @@ def status() -> None:
         print("Update blocked: commit or stash changes in .tack/")
 
 
+EXPECTED_FILES = {
+    "/etc/.clean",
+    "/etc/.updated",
+    "/etc/NIXOS",
+    "/etc/brave/policies/managed/noctalia-color.json",
+    "/etc/fwupd/fwupd.conf",
+    "/etc/logrotate.conf",
+    "/etc/resolv.conf",
+    "/etc/sudoers",
+    "/root/.cache/nix/binary-cache-v8.sqlite",
+    "/var/.updated",
+    "/var/lib/lastlog/lastlog2.db",
+    "/var/lib/logrotate.status",
+    "/var/lib/systemd/catalog/database",
+    "/var/lib/systemd/tpm2-srk-public-key.pem",
+    "/var/lib/systemd/tpm2-srk-public-key.tpm2b_public",
+}
+
+
+def root_files(exclude: tuple[str, ...]) -> Iterator[tuple[str, bytes]]:
+    if subprocess.check_output(["findmnt", "-nr", "-M", "/", "-o", "FSTYPE"]).strip() != b"tmpfs":
+        sys.exit("Expected a tmpfs root.")
+    find = ["sudo", "find", "/", "-xdev"]
+    for path in exclude:
+        find.extend(["-path", path, "-prune", "-o"])
+    files = subprocess.check_output([*find, "-type", "f", "-printf", r"%D %s %p\0"])
+    # -xdev skips mounted directories but still reports file mounts like /etc/machine-id.
+    root = f"{Path('/').stat().st_dev} ".encode()
+    for entry in files.split(b"\0"):
+        if not entry.startswith(root):
+            continue
+        size, name = entry.removeprefix(root).split(b" ", 1)
+        yield os.fsdecode(name), size
+
+
+def storage(show_all: bool) -> None:
+    """List unexpected files on the ephemeral root."""
+    state = json.loads((ROOT / "installer/state.json").read_text())
+    expected = EXPECTED_FILES.union(
+        "/" + p for p in state["requiredMutable"] + state["optionalMutable"]
+    )
+    placeholders = {"/etc/wpa_supplicant/imperative.conf", "/usr/sbin/nft"}
+    exclude = () if show_all else ("/tmp", "/var/cache", "/var/log")
+    paths = []
+    for path, size in root_files(exclude):
+        placeholder = size == b"0" and path in placeholders
+        if show_all or (path not in expected and not placeholder):
+            paths.append(path)
+    if paths:
+        print(*sorted(paths), sep="\n")
+    elif not show_all:
+        print("No unexpected files on the ephemeral root.")
+
+
 def command_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stark", description=__doc__)
     commands = parser.add_subparsers(required=True)
@@ -355,6 +411,9 @@ def command_parser() -> argparse.ArgumentParser:
     commands.add_parser(
         "status", help="Check generations, sources, boot overrides, failed units and checkout"
     ).set_defaults(run=status)
+    files = commands.add_parser("storage", help=storage.__doc__)
+    files.add_argument("--all", dest="show_all", action="store_true", help="Include expected files")
+    files.set_defaults(run=storage)
     gen = commands.add_parser("gen", help="List and manage system generations")
     gen.set_defaults(run=list_generations)
     actions = gen.add_subparsers()

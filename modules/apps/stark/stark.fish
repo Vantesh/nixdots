@@ -17,9 +17,11 @@ complete -c stark -n "$config" -l list -d 'List applications'
 complete -c stark -n "$config" -a '(stark config --list)'
 complete -c stark -n __fish_use_subcommand -a status -d 'Check system health and checkout'
 complete -c stark -n __fish_use_subcommand -a gen -d 'List and manage system generations'
+complete -c stark -n __fish_use_subcommand -a storage -d 'Inspect ephemeral root files'
 
 set -l gen '__fish_seen_subcommand_from gen; and test (count (commandline -opc)) -eq 2'
 complete -c stark -n "$gen" -a diff -d 'Compare generations (one number compares with previous)'
+complete -c stark -n '__fish_seen_subcommand_from storage' -l all -d 'Include expected files'
 
 function __stark_generations
     set -l args (commandline -opc)
