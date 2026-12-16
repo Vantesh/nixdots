@@ -2,14 +2,27 @@
   flake.modules.nixos.desktop =
     {
       config,
+      lib,
+      pkgs,
       ...
     }:
+    let
+      home = config.home-manager.users.${config.stark.user};
+      settings = home.xdg.configFile."noctalia/config.toml".source;
+    in
     {
       programs.noctalia = {
         enable = true;
         systemd.enable = true;
         recommendedServices.enable = true;
       };
+
+      # Home Manager skips its check when it doesn't install the package.
+      system.build.noctaliaCheck = pkgs.runCommand "noctalia-config" { } ''
+        ${lib.getExe config.programs.noctalia.package} config validate ${settings}
+        touch "$out"
+      '';
+      system.checks = [ config.system.build.noctaliaCheck ];
     };
 
   flake.modules.homeManager.desktop =
