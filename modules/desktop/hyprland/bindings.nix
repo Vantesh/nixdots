@@ -29,6 +29,7 @@
           inherit mode;
           action = "toggle";
         };
+      desktop = ''require("show_desktop").toggle'';
       airplaneNotice = lib.escapeShellArg ''case "$(rfkill list)" in *"Soft blocked: yes"*) notify-send "rfkill" "Airplane mode is on" -u critical --icon wifi;; esac'';
 
       arrow =
@@ -125,6 +126,10 @@
           message = "Duplicate Hyprland shortcuts: ${lib.concatStringsSep ", " duplicates}";
         }
       ];
+      wayland.windowManager.hyprland.extraLuaFiles.show_desktop = {
+        content = ./show_desktop.lua;
+        autoLoad = false;
+      };
       wayland.windowManager.hyprland.settings = {
         bind = [
           (bind "SUPER + RETURN" (launch "xdg-terminal-exec") "Open terminal")
@@ -151,6 +156,7 @@
           (bind "SUPER + A" "runtime.toggle_float" "Float active window")
           (bind "SUPER + SHIFT + C" "hl.dsp.window.center()" "Center window")
           (bind "SUPER + Y" "hl.dsp.window.pin()" "Pin floating window")
+          (bind "SUPER + D" desktop "Show desktop")
           (bind "SUPER + Q" "hl.dsp.window.close()" "Close active window")
           (bind "SUPER + SHIFT + Q" "hl.dsp.window.kill()" "Force-close active window")
           (drag "SUPER + mouse:272" "hl.dsp.window.drag()" "Hold to move window")
