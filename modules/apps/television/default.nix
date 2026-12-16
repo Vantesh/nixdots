@@ -135,4 +135,14 @@
         recursive = true;
       };
     };
+
+  flake.modules.homeManager.desktop =
+    { appEnabled, lib, ... }:
+    lib.mkIf (appEnabled "television") {
+      programs.television.settings.ui.theme = "noctalia";
+      programs.noctalia.settings.theme.templates.user.television = {
+        input_path = "${./theme.toml}";
+        output_path = "$XDG_CONFIG_HOME/television/themes/noctalia.toml";
+      };
+    };
 }
