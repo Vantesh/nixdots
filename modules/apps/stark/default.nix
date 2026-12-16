@@ -1,4 +1,26 @@
 {
+  flake.modules.homeManager.desktop = { config, launchBinding, ... }: {
+    programs.noctalia.settings = {
+      plugins.enabled = [ "dmopp/nixos-updates" ];
+      plugin_settings."dmopp/nixos-updates" = {
+        flake_dir = config.home.sessionVariables.NH_OS_FLAKE;
+        update_command = "stark update";
+        terminal = "kitty --hold --class kitty.SystemUpdate --title 'Check NixOS updates' -e";
+        check_flatpak = false;
+      };
+      widget.updates = {
+        type = "dmopp/nixos-updates:updates";
+        glyph = "snowflake";
+        hide_when_up_to_date = true;
+      };
+    };
+    wayland.windowManager.hyprland.settings.bind = [
+      (launchBinding "SUPER + U" "noctalia msg plugin dmopp/nixos-updates:service all update"
+        "Check NixOS updates"
+      )
+    ];
+  };
+
   flake.modules.homeManager.shell =
     {
       config,
