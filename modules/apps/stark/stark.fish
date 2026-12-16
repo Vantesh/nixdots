@@ -1,5 +1,9 @@
 complete -c stark -f
 complete -c stark -s h -l help -d 'Show help'
+complete -c stark -n __fish_use_subcommand -a build -d 'Build without activating'
+complete -c stark -n __fish_use_subcommand -a test -d 'Activate until reboot'
+complete -c stark -n __fish_use_subcommand -a boot -d 'Update the system profile and boot menu'
+complete -c stark -n __fish_use_subcommand -a switch -d 'Activate and update the system profile and boot menu'
 complete -c stark -n __fish_use_subcommand -a status -d 'Check system health and checkout'
 complete -c stark -n __fish_use_subcommand -a gen -d 'List and manage system generations'
 

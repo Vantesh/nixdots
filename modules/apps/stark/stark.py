@@ -41,6 +41,16 @@ def pins_changed() -> bool:
     )
 
 
+def rebuild(mode: str) -> None:
+    enter_checkout()
+    log(f"Running nh os {mode}…")
+    subprocess.run(["nh", "os", mode, "--diff", "full", "."], check=True)
+    if mode == "build":
+        log("Build complete. No activation.")
+    else:
+        system_status()
+
+
 def system_generations() -> tuple[dict[int, Path], int]:
     generations = {
         int(match[1]): link
@@ -184,6 +194,13 @@ def status() -> None:
 def command_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stark", description=__doc__)
     commands = parser.add_subparsers(required=True)
+    for mode, description in {
+        "build": "Build NixOS without activating",
+        "test": "Activate NixOS until reboot",
+        "boot": "Update the system profile and boot menu",
+        "switch": "Activate NixOS and update the system profile and boot menu",
+    }.items():
+        commands.add_parser(mode, help=description).set_defaults(run=rebuild, mode=mode)
     commands.add_parser(
         "status", help="Check generations, sources, boot overrides, failed units and checkout"
     ).set_defaults(run=status)
