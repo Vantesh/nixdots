@@ -1,0 +1,77 @@
+{
+  apps.shell.television =
+    {
+      lib,
+      config,
+      pkgs,
+      ...
+    }:
+    let
+      search = lib.getExe pkgs.nix-search-tv;
+      nixChannel = name: { index, description }: {
+        metadata = { inherit name description; };
+        # Keep the single-quoted preview argument intact.
+        source.command = "${search} print --indexes ${index} | grep -vE \"^Indexing packages|/ indexing failed:|'\"";
+        preview.command = "${search} preview --indexes ${index} -- '{}'";
+      };
+    in
+    {
+      programs = {
+        fish.interactiveShellInit = lib.mkAfter ''
+          function __zoxide_zi --description "Jump to a directory using Television"
+              set -l query (string join " " -- $argv)
+              set -l result (command tv zoxide --input "$query" --keybindings 'enter = "confirm_selection"')
+              or return $status
+              test (count $result) -eq 1; and test -n "$result"
+              or return 1
+              __zoxide_cd -- "$result"
+          end
+        '';
+        bash.initExtra = lib.mkMerge [
+          # Atuin must bind history after Television.
+          (lib.mkBefore ''
+            eval "$(${lib.getExe config.programs.television.package} init bash)"
+          '')
+          # Override zi after Home Manager initializes Zoxide.
+          (lib.mkOrder 2100 ''
+            __zoxide_zi() {
+              local result
+              result=$(command tv zoxide --input "$*" --keybindings 'enter = "confirm_selection"') || return "$?"
+              [[ -n "$result" && "$result" != *$'\n'* ]] || return 1
+              __zoxide_cd "$result"
+            }
+          '')
+        ];
+        television = {
+          enable = true;
+          extraPackages = [ ];
+          enableBashIntegration = false;
+          enableZshIntegration = false;
+          enableNushellIntegration = false;
+          settings = fromTOML (builtins.readFile ./config.toml);
+          channels =
+            lib.mapAttrs nixChannel {
+              nixpkgs-unstable = {
+                index = "nixpkgs";
+                description = "Search rolling Nixpkgs releases (not the repository pins)";
+              };
+              nixos-options = {
+                index = "nixos";
+                description = "Search NixOS unstable options";
+              };
+              home-manager-options = {
+                index = "home-manager";
+                description = "Search the upstream Home Manager manual";
+              };
+            }
+            // {
+            };
+        };
+      };
+      xdg.configFile."fish/functions/__tv_entries.fish".source = ./__tv_entries.fish;
+      xdg.configFile."television/cable" = {
+        source = ./cable;
+        recursive = true;
+      };
+    };
+}

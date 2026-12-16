@@ -1,0 +1,8 @@
+[metadata]
+name = "nix-package-files"
+description = "Find packages by filename (NFILE=NAME tv nix-package-files; defaults to /bin/)"
+requirements = ["nix-locate"]
+
+[source]
+command = 'nix-locate --no-group -- "$(printenv NFILE || echo /bin/)"'
+output = "{split: :0}"
