@@ -1,0 +1,4 @@
+date: { foreground: Default }
+extensions:
+  .default_directory: { icon: { glyph: "\U000F024B" } }
+  .default_directory_empty: { icon: { glyph: "\U000F0770" } }

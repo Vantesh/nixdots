@@ -4,6 +4,7 @@
     "flake-parts": "github:hercules-ci/flake-parts",
     "home-manager": "github:nix-community/home-manager/master",
     "lanzaboote": "github:nix-community/lanzaboote",
+    "lez-x86_64": "https://github.com/fxrdhan/lez/releases/download/{tag}/lez_x86_64-unknown-linux-musl.tar.gz",
     "luciole": "github:noctalia-dev/luciole",
     "modern-glass": "github:Demetter/ModernGlass",
     "nix-index-database": "github:nix-community/nix-index-database",
@@ -49,6 +50,14 @@
     "public": true,
     "tag": "v1.2.0",
     "version": "1.2.0"
+  },
+  "lez-x86_64": {
+    "type": "fixed",
+    "url": "https://github.com/fxrdhan/lez/releases/download/v0.31.0/lez_x86_64-unknown-linux-musl.tar.gz",
+    "sha256": "sha256-3QyOZbpY+yeM4LHd2urodK2KLPdznkdRiYJtWfSMrPU=",
+    "unpack": "file",
+    "tag": "v0.31.0",
+    "version": "0.31.0"
   },
   "luciole": {
     "type": "github",
