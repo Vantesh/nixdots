@@ -30,6 +30,9 @@
           action = "toggle";
         };
       desktop = ''require("show_desktop").toggle'';
+      gesture =
+        fingers: direction: mods: action:
+        { inherit fingers direction action; } // lib.optionalAttrs (mods != null) { inherit mods; };
       airplaneNotice = lib.escapeShellArg ''case "$(rfkill list)" in *"Soft blocked: yes"*) notify-send "rfkill" "Airplane mode is on" -u critical --icon wifi;; esac'';
 
       arrow =
@@ -185,6 +188,16 @@
         ++ arrow "down" 0 30
         ++ workspaces
         ++ shellBindings;
+
+        gesture = [
+          (gesture 4 "down" null (mkLuaInline desktop))
+          (gesture 3 "pinch" "CTRL" (mkLuaInline "runtime.toggle_float"))
+          (gesture 3 "swipe" "ALT" "resize")
+          (gesture 3 "swipe" "CTRL" "move")
+          (gesture 4 "up" null (
+            mkLuaInline ''function() hl.exec_cmd("uwsm-app -- noctalia msg window-switcher") end''
+          ))
+        ];
       };
     };
 }
