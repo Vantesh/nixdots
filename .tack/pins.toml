@@ -29,6 +29,12 @@ url = "gh:nix-community/home-manager/master"
 [inputs.tooling.nix-index-database]
 url = "gh:nix-community/nix-index-database"
 
+[inputs.tooling.mise]
+url = "https://github.com/jdx/mise/releases/download/{tag}/mise-{tag}-linux-x64-musl.tar.gz"
+type = "fixed"
+tag = "v{version}"
+unpack = "file"
+
 [inputs.desktop.luciole]
 url = "gh:noctalia-dev/luciole"
 tag = "v{version}"

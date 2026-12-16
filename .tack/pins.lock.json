@@ -6,6 +6,7 @@
     "lanzaboote": "github:nix-community/lanzaboote",
     "lez-x86_64": "https://github.com/fxrdhan/lez/releases/download/{tag}/lez_x86_64-unknown-linux-musl.tar.gz",
     "luciole": "github:noctalia-dev/luciole",
+    "mise": "https://github.com/jdx/mise/releases/download/{tag}/mise-{tag}-linux-x64-musl.tar.gz",
     "modern-glass": "github:Demetter/ModernGlass",
     "nix-index-database": "github:nix-community/nix-index-database",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
@@ -69,6 +70,14 @@
     "public": true,
     "tag": "v1.2.0",
     "version": "1.2.0"
+  },
+  "mise": {
+    "type": "fixed",
+    "url": "https://github.com/jdx/mise/releases/download/v2026.12.10/mise-v2026.12.10-linux-x64-musl.tar.gz",
+    "sha256": "sha256-APLKFi2jw3rKOkedIyUfPolxAgCCe6Ij10NAXQQmqT8=",
+    "unpack": "file",
+    "tag": "v2026.12.10",
+    "version": "2026.12.10"
   },
   "modern-glass": {
     "type": "github",
