@@ -1,5 +1,10 @@
 complete -c stark -f
 complete -c stark -s h -l help -d 'Show help'
+complete -c stark -n __fish_use_subcommand -a update -d 'Update Tack pins and check without activating'
+set -l update '__fish_seen_subcommand_from update; and not __fish_seen_subcommand_from -- --list'
+complete -c stark -n "$update" -a '(stark update --list)'
+complete -c stark -n "$update" -l exclude -r -a '(stark update --list)' -d 'Skip a pin or group'
+complete -c stark -n "$update" -l list -d 'List pins and groups'
 complete -c stark -n __fish_use_subcommand -a build -d 'Build without activating'
 complete -c stark -n __fish_use_subcommand -a test -d 'Activate until reboot'
 complete -c stark -n __fish_use_subcommand -a boot -d 'Update the system profile and boot menu'

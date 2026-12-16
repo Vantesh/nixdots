@@ -25,6 +25,7 @@
     {
       home.sessionVariables.NH_OS_FLAKE = "${config.home.homeDirectory}/Projects/stark";
       home.packages = [
+        pkgs.tack
         (pkgs.runCommand "stark" { } ''
           install -Dm755 ${cli} "$out/bin/stark"
           install -Dm644 ${./stark.fish} "$out/share/fish/vendor_completions.d/stark.fish"

@@ -41,6 +41,40 @@ def pins_changed() -> bool:
     )
 
 
+def update_pins(names: list[str], exclude: list[str], list_pins: bool = False) -> None:
+    enter_checkout()
+    if list_pins:
+        groups = tomllib.loads(Path(".tack/pins.toml").read_text())["inputs"]
+        for group, pins in groups.items():
+            print(group, *pins, sep="\n")
+        return
+    if pins_changed():
+        sys.exit("Commit or stash changes in .tack/ before updating.")
+    log("Updating Tack pins…")
+    flags = [f"--exclude={name}" for name in exclude]
+    subprocess.run(["nix", "develop", "-c", "tack", "update", *flags, *names], check=True)
+    changes = subprocess.check_output(
+        ["git", "status", "--short", "-uno", "--", ".", ":(exclude).tack"], text=True
+    )
+    if changes:
+        log(f"Checking with these local changes:\n{changes.rstrip()}")
+    elif not pins_changed() and checkout_deployed():
+        log("Pins unchanged and checkout already deployed.")
+        return
+    subprocess.run(["git", "--no-pager", "diff", "HEAD", "--", ".tack/"], check=True)
+    log("Checking the updated configuration…")
+    subprocess.run(["nix", "flake", "check", "-L"], check=True)
+    log("Checks passed. Review changes, then run stark boot or stark switch.")
+
+
+def checkout_deployed() -> bool:
+    return (
+        ACTIVE.samefile(PROFILE)
+        and source_revision(ACTIVE)
+        == subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    )
+
+
 def rebuild(mode: str) -> None:
     enter_checkout()
     log(f"Running nh os {mode}…")
@@ -201,6 +235,15 @@ def command_parser() -> argparse.ArgumentParser:
         "switch": "Activate NixOS and update the system profile and boot menu",
     }.items():
         commands.add_parser(mode, help=description).set_defaults(run=rebuild, mode=mode)
+    update = commands.add_parser("update", help="Update Tack pins and check without activating")
+    update.add_argument("names", nargs="*", metavar="NAME", help="Pins or groups (default: all)")
+    update.add_argument(
+        "--exclude", action="append", default=[], metavar="NAME", help="Skip a pin or group"
+    )
+    update.add_argument(
+        "--list", dest="list_pins", action="store_true", help="List pins and groups"
+    )
+    update.set_defaults(run=update_pins)
     commands.add_parser(
         "status", help="Check generations, sources, boot overrides, failed units and checkout"
     ).set_defaults(run=status)
