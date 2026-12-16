@@ -1,0 +1,36 @@
+{
+  flake.modules.homeManager.desktop = { lib, osConfig, ... }: {
+    programs.noctalia.settings = {
+      idle =
+        let
+          inherit (osConfig.systemd.sleep.settings.Sleep) AllowHibernation;
+        in
+        {
+          pre_action_fade_seconds = 5;
+          behavior_order = [
+            "screen-off"
+            "lock"
+          ]
+          ++ lib.optional AllowHibernation "suspend-then-hibernate";
+          behavior = {
+            screen-off = {
+              action = "screen_off";
+              locked_timeout = 30.0;
+              timeout = 1800.0;
+            };
+            lock = {
+              action = "lock";
+              timeout = 1800.0;
+            };
+          }
+          // lib.optionalAttrs AllowHibernation {
+            suspend-then-hibernate = {
+              action = "command";
+              command = "systemctl suspend-then-hibernate";
+              timeout = 2700.0;
+            };
+          };
+        };
+    };
+  };
+}
