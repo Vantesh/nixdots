@@ -3,6 +3,7 @@
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -18,6 +19,55 @@ EFIVARS = Path("/sys/firmware/efi/efivars")
 
 def log(message: str) -> None:
     print(f"stark: {message}", file=sys.stderr)
+
+
+def pick_config() -> str:
+    picker = subprocess.run(
+        ["tv", "stark-config"], check=False, stdout=subprocess.PIPE, text=True
+    )
+    if picker.returncode == 130:
+        return ""
+    picker.check_returncode()
+    return picker.stdout.strip()
+
+
+def config_files() -> dict[str, list[Path]]:
+    config = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
+    state = Path(
+        os.getenv("NOCTALIA_STATE_HOME")
+        or os.getenv("XDG_STATE_HOME")
+        or Path.home() / ".local/state"
+    )
+    files = {
+        "fish": [config / "fish/config.fish"],
+        "hyprland": sorted((config / "hypr").glob("*.lua")),
+        "kitty": [config / "kitty/kitty.conf", config / "kitty/open-actions.conf"],
+        "noctalia": [config / "noctalia/config.toml", state / "noctalia/settings.toml"],
+    }
+    return {name: [path for path in paths if path.is_file()] for name, paths in files.items()}
+
+
+def inspect_config(app: str | None, list_apps: bool) -> None:
+    files = config_files()
+    available = [name for name, paths in files.items() if paths]
+    if list_apps or (app is None and (not sys.stdout.isatty() or not shutil.which("tv"))):
+        for name in available:
+            print(name)
+        return
+    if app is None and available:
+        app = pick_config()
+    if app:
+        print_config(files, app)
+
+
+def print_config(files: dict[str, list[Path]], app: str) -> None:
+    if app not in files:
+        sys.exit(f"Unknown app: {app}. Run stark config --list to see installed apps.")
+    if not files[app]:
+        sys.exit(f"No installed configuration found for {app}.")
+    for path in files[app]:
+        print(f"==> {path} <==")
+        print(path.read_text())
 
 
 def enter_checkout() -> None:
@@ -228,6 +278,10 @@ def status() -> None:
 def command_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stark", description=__doc__)
     commands = parser.add_subparsers(required=True)
+    config = commands.add_parser("config", help="Inspect installed application configuration")
+    config.add_argument("app", nargs="?", help="Application name (default: browse with Television)")
+    config.add_argument("--list", dest="list_apps", action="store_true", help="List applications")
+    config.set_defaults(run=inspect_config)
     for mode, description in {
         "build": "Build NixOS without activating",
         "test": "Activate NixOS until reboot",
