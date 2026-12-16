@@ -132,3 +132,68 @@ def test_preview_compares_selected_generation_across_gaps(profile, tmp_path):
     with patch("subprocess.run") as run:
         stark.diff([])
         assert run.call_args.args[0][-2:] == [tmp_path / "4", tmp_path / "31"]
+
+
+def test_prune_protects_booted_active_profile_and_newest(profile, tmp_path):
+    with pytest.raises(SystemExit, match="at least five"):
+        stark.prune(1)
+    stark.prune(5)
+    targets = {link.resolve(strict=True) for link in profile.parent.glob("system-*-link")}
+    assert targets == {tmp_path / str(n) for n in (1, 3, 31, 32, 33, 34, 35, 36)}
+    assert (profile / "bin/switch-to-configuration.refreshed").exists()
+    assert not (profile.parent / ".stark-prune").exists()
+
+
+def test_prune_reports_interruption_even_when_nothing_remains_to_prune(profile):
+    backup = profile.parent / ".stark-prune"
+    backup.mkdir()
+    for number in (2, 4):
+        link = profile.parent / f"system-{number}-link"
+        link.rename(backup / link.name)
+    with pytest.raises(SystemExit, match=r"\.stark-prune.*\.github/docs/recovery\.md"):
+        stark.prune(5)
+    assert {link.name for link in backup.iterdir()} == {"system-2-link", "system-4-link"}
+
+
+@pytest.mark.parametrize("override", ["Default", "OneShot", "Preferred", None])
+def test_prune_requires_clear_efi_selection(profile, override, monkeypatch):
+    if override:
+        name = f"LoaderEntry{override}-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
+        (stark.EFIVARS / name).write_bytes(b"opaque")
+    else:
+        monkeypatch.setattr(Path, "is_mount", lambda path: False)
+    with pytest.raises(SystemExit, match="EFI"):
+        stark.prune(5)
+    assert len(list(profile.parent.glob("system-*-link"))) == 10
+    assert not (profile / "bin/switch-to-configuration.refreshed").exists()
+
+
+def test_prune_rechecks_targets_after_confirmation(profile, tmp_path, monkeypatch):
+    link = profile.parent / "system-2-link"
+
+    def confirm(prompt):
+        link.unlink()
+        link.symlink_to(tmp_path / "4")
+        return "y"
+
+    monkeypatch.setattr("builtins.input", confirm)
+    with pytest.raises(SystemExit):
+        stark.prune(5)
+    assert link.samefile(tmp_path / "4")
+    assert not (profile / "bin/switch-to-configuration.refreshed").exists()
+
+
+def test_failed_boot_refresh_keeps_systems_rooted_and_restores_links(profile, monkeypatch):
+    monkeypatch.chdir(profile.parent)
+    before = {link: link.resolve(strict=True) for link in Path().glob("system-*-link")}
+    (profile / "bin/switch-to-configuration").write_text(
+        """#!/bin/sh
+        test ! -L system-2-link || exit 1
+        test .stark-prune/system-2-link -ef ../2 || exit 2
+        exit 7
+        """
+    )
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        stark.prune(5)
+    assert error.value.returncode == 7
+    assert {link: link.resolve(strict=True) for link in before} == before

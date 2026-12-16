@@ -21,6 +21,7 @@ complete -c stark -n __fish_use_subcommand -a storage -d 'Inspect ephemeral root
 
 set -l gen '__fish_seen_subcommand_from gen; and test (count (commandline -opc)) -eq 2'
 complete -c stark -n "$gen" -a diff -d 'Compare generations (one number compares with previous)'
+complete -c stark -n "$gen" -a prune -d 'Keep protected generations and the newest N (minimum and default 5)'
 complete -c stark -n '__fish_seen_subcommand_from storage' -l all -d 'Include expected files'
 
 function __stark_generations

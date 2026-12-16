@@ -1,6 +1,7 @@
 """Maintain the local NixOS checkout and system profile."""
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -25,9 +26,7 @@ def log(message: str) -> None:
 
 
 def pick_config() -> str:
-    picker = subprocess.run(
-        ["tv", "stark-config"], check=False, stdout=subprocess.PIPE, text=True
-    )
+    picker = subprocess.run(["tv", "stark-config"], check=False, stdout=subprocess.PIPE, text=True)
     if picker.returncode == 130:
         return ""
     picker.check_returncode()
@@ -255,6 +254,70 @@ def efi_overrides() -> str | None:
     return ", ".join(name for name in names if f"{name}-{guid}" in variables) or None
 
 
+def prune_candidates(keep: int) -> dict[str, Path]:
+    if overrides := efi_overrides():
+        sys.exit(f"Cannot prune. EFI boot entry overrides: {overrides}.")
+    generations, profile = system_generations()
+    roles = generation_roles(generations, profile)
+    return {str(n): generations[n].readlink() for n in list(roles)[:-keep] if not roles[n]}
+
+
+def wait_for_gc() -> None:
+    # A GC already scanning profiles may have missed the new roots.
+    with (PROFILE.parent.parent / "gc.lock").open("a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_SH)
+
+
+def delete_generations(remove: dict[str, Path], keep: int, backup: Path) -> None:
+    # Nix scans profiles recursively. Hard-link the symlinks to keep their dates too.
+    try:
+        for number in remove:
+            link = PROFILE.with_name(f"system-{number}-link")
+            os.link(link, backup / link.name, follow_symlinks=False)
+        wait_for_gc()
+        if prune_candidates(keep) != remove:
+            sys.exit("Generations changed. Run prune again.")
+        subprocess.run(
+            ["nix-env", "--profile", PROFILE, "--delete-generations", *remove], check=True
+        )
+        subprocess.run([PROFILE / "bin/switch-to-configuration", "boot"], check=True)
+    except BaseException:
+        for saved in backup.iterdir():
+            link = PROFILE.with_name(saved.name)
+            if not link.is_symlink() or link.readlink() != saved.readlink():
+                os.link(saved, link, follow_symlinks=False)
+        wait_for_gc()
+        shutil.rmtree(backup)
+        log("Generations preserved. Verify the boot menu before rebooting.")
+        raise
+    shutil.rmtree(backup)
+
+
+def prune(keep: int) -> None:
+    if keep < 5:
+        sys.exit("Keep at least five generations.")
+    backup = PROFILE.parent / ".stark-prune"
+    blocked = (
+        f"{backup} exists. Wait for any running prune to finish. "
+        "If interrupted, follow .github/docs/recovery.md#recover-an-interrupted-prune."
+    )
+    if backup.exists(follow_symlinks=False):
+        sys.exit(blocked)
+    remove = prune_candidates(keep)
+    if not remove:
+        print("Nothing to prune.")
+        return
+    if os.geteuid() != 0:
+        os.execvp("sudo", ["sudo", sys.executable, "-I", __file__, "gen", "prune", str(keep)])
+    if input(f"Delete system generations {', '.join(remove)}? [y/N] ").lower() != "y":
+        sys.exit("Cancelled.")
+    try:
+        backup.mkdir()
+    except FileExistsError:
+        sys.exit(blocked)
+    delete_generations(remove, keep, backup)
+
+
 def failed_units(scope: str) -> str:
     result = subprocess.run(
         ["systemctl", f"--{scope}", "--failed", "--plain", "--no-legend", "--no-pager"],
@@ -422,6 +485,16 @@ def command_parser() -> argparse.ArgumentParser:
     )
     compare.add_argument("numbers", type=int, nargs="*", metavar="GEN")
     compare.set_defaults(run=diff)
+    clean = actions.add_parser("prune", help="Keep the latest N and protected generations")
+    clean.add_argument(
+        "keep",
+        type=int,
+        metavar="N",
+        nargs="?",
+        default=5,
+        help="Newest to keep (minimum and default: 5)",
+    )
+    clean.set_defaults(run=prune)
     return parser
 
 
