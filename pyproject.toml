@@ -1,0 +1,21 @@
+[tool.pytest.ini_options]
+testpaths = ["checks"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["B", "C901", "I", "UP"]
+mccabe.max-complexity = 9
+
+[tool.pyscn.complexity]
+low_threshold = 7
+medium_threshold = 8
+max_complexity = 9
+
+[tool.pyrefly]
+search-path = ["checks"]
+check-unannotated-defs = true
+infer-return-types = "checked"
