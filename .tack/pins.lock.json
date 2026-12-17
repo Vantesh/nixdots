@@ -2,9 +2,12 @@
   "$declared": {
     "disko": "github:nix-community/disko",
     "flake-parts": "github:hercules-ci/flake-parts",
+    "fprintd": "gitlab:libfprint/fprintd/v1.94.5?host=gitlab.freedesktop.org",
+    "goodix": "github:nikicat/goodix53x5-libfprint/5a05d2a88e8e588f79c05756cd959b653d97f200",
     "home-manager": "github:nix-community/home-manager/master",
     "lanzaboote": "github:nix-community/lanzaboote",
     "lez-x86_64": "https://github.com/fxrdhan/lez/releases/download/{tag}/lez_x86_64-unknown-linux-musl.tar.gz",
+    "libfprint": "gitlab:libfprint/libfprint/v1.94.10?host=gitlab.freedesktop.org",
     "luciole": "github:noctalia-dev/luciole",
     "mise": "https://github.com/jdx/mise/releases/download/{tag}/mise-{tag}-linux-x64-musl.tar.gz",
     "modern-glass": "github:Demetter/ModernGlass",
@@ -30,6 +33,28 @@
     "rev": "63bf28d1422cb81de4e64a29cb4c7b92ca5d97fc",
     "narHash": "sha256-Ljl9I/IJyDOIfWQtXod8f81JnDgc4HoveQrobekrtX4=",
     "lastModified": 1796169493,
+    "public": true
+  },
+  "fprintd": {
+    "type": "gitlab",
+    "owner": "libfprint",
+    "repo": "fprintd",
+    "host": "gitlab.freedesktop.org",
+    "rev": "b54a007ccf58ac0ae074c7151b223f35cbd17306",
+    "narHash": "sha256-aGIz50S0zfE3rV6QJp8iQz3uUVn8WAL68KU70j8GyOU=",
+    "lastModified": 1740082851
+  },
+  "goodix": {
+    "type": "github",
+    "owner": "nikicat",
+    "repo": "goodix53x5-libfprint",
+    "rev": "5a05d2a88e8e588f79c05756cd959b653d97f200",
+    "narHash": "sha256-dnaTm+uz9Phgx4eiBNBhmLLFwnApG1zN/TFue6CTsOQ=",
+    "lastModified": 1791553475,
+    "archive": {
+      "hash": "sha256-SKt596RmIHiRKLdIlxkSA7fdgOMsgoaRNO6UqgJbO8s=",
+      "outHash": "sha256-6vuMiOsrzH7McLd46UZI+9lEjMzrby6k4QDQzeqL0uc="
+    },
     "public": true
   },
   "home-manager": {
@@ -59,6 +84,15 @@
     "unpack": "file",
     "tag": "v0.31.0",
     "version": "0.31.0"
+  },
+  "libfprint": {
+    "type": "gitlab",
+    "owner": "libfprint",
+    "repo": "libfprint",
+    "host": "gitlab.freedesktop.org",
+    "rev": "0c97a47d8ef405cd577b87058c1e89cae9d242e7",
+    "narHash": "sha256-aNBUIKY3PP5A07UNg3N0qq+2cwb6Fk67oKQcXgr2G/4=",
+    "lastModified": 1770689894
   },
   "luciole": {
     "type": "github",

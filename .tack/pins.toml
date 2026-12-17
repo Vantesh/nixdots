@@ -44,6 +44,19 @@ exclude_follow = ["nixpkgs"]
 url = "gh:Demetter/ModernGlass"
 type = "fetch"
 
+# Update these together: the Milan driver patches both projects.
+[inputs.fingerprint.goodix]
+url = "gh:nikicat/goodix53x5-libfprint/5a05d2a88e8e588f79c05756cd959b653d97f200"
+type = "fetch"
+
+[inputs.fingerprint.libfprint]
+url = "gitlab:libfprint/libfprint/v1.94.10?host=gitlab.freedesktop.org"
+type = "fetch"
+
+[inputs.fingerprint.fprintd]
+url = "gitlab:libfprint/fprintd/v1.94.5?host=gitlab.freedesktop.org"
+type = "fetch"
+
 [tack]
 recomposable = true
 
