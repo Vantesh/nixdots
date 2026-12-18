@@ -5,6 +5,7 @@ import subprocess
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from types import ModuleType
+from unittest.mock import Mock
 
 import pytest
 
@@ -122,3 +123,95 @@ def test_checkout_uses_main_plus_new_host_and_never_overwrites(
         with pytest.raises(subprocess.CalledProcessError):
             installer.deliver_checkout("/target", "alice", clone)
         assert (checkout / "keep").exists()
+
+
+@pytest.fixture
+def probe_output(installer, monkeypatch):
+    output = Mock()
+    monkeypatch.setattr(installer.seed, "output", output)
+    return output
+
+
+def disk_usage(disk_fs=None, part_fs=None, mount=None, child="part"):
+    return json.dumps(
+        {
+            "blockdevices": [
+                {"path": "/dev/mock", "type": "disk", "fstype": disk_fs, "mountpoints": [None]},
+                {"path": "/dev/mock1", "type": child, "fstype": part_fs, "mountpoints": [mount]},
+            ]
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "child,mount", [("part", "/checkout"), ("part", "[SWAP]"), ("crypt", None)]
+)
+def test_busy_drive_is_ineligible(installer, probe_output, child, mount):
+    installer.block_devices = lambda *_: [{"type": "disk", "size": 1}]
+    probe_output.return_value = disk_usage(child=child, mount=mount)
+    with pytest.raises(ValueError, match="mounts, active swap or dependent devices"):
+        installer.check_target(Path("/dev/mock"))
+
+
+@pytest.mark.parametrize("member", ["LVM2_member", "zfs_member"])
+@pytest.mark.parametrize("where", ["disk", "part", "probe"])
+def test_shared_storage_is_ineligible(installer, probe_output, member, where):
+    installer.block_devices = lambda *_: [{"type": "disk", "size": 1}]
+    usage = disk_usage(member if where == "disk" else None, member if where == "part" else None)
+    signatures = [{"type": member}] if where == "probe" else []
+    probe_output.side_effect = [usage, json.dumps({"signatures": signatures})]
+    with pytest.raises(ValueError, match="LVM or ZFS member"):
+        installer.check_target(Path("/dev/mock"))
+    probe_output.assert_called_with(
+        "sudo", "wipefs", "--json", "--output", "TYPE", "--", "/dev/mock", "/dev/mock1"
+    )
+
+
+def test_signature_probe_fails_closed(installer, probe_output):
+    installer.block_devices = lambda *_: [{"type": "disk", "size": 1}]
+    probe_output.side_effect = [disk_usage(), subprocess.CalledProcessError(1, "wipefs")]
+    with pytest.raises(subprocess.CalledProcessError):
+        installer.check_target(Path("/dev/mock"))
+
+
+def test_disk_discovery_reports_each_rejected_drive(installer, capsys):
+    aliases = {Path("/dev/a"): Path("/by-id/busy"), Path("/dev/b"): Path("/by-id/failed")}
+    installer.disk_aliases = lambda: aliases
+    installer.block_devices = lambda *_: [
+        {"name": "/dev/a", "type": "disk"},
+        {"name": "/dev/b", "type": "disk"},
+        {"name": "/dev/c", "type": "disk"},
+        {"name": "/dev/c1", "type": "part"},
+    ]
+    installer.check_target = Mock(
+        side_effect=[ValueError("Active swap"), subprocess.CalledProcessError(1, "wipefs")]
+    )
+    with pytest.raises(ValueError, match="No eligible whole drives"):
+        installer.choose_disk()
+    busy, failed, missing = capsys.readouterr().err.splitlines()
+    assert "Skipping /by-id/busy: Active swap" in busy
+    assert "Skipping /by-id/failed:" in failed and "wipefs" in failed
+    assert missing == "Skipping /dev/c: no persistent ID."
+
+
+def test_lvm_discovery_requires_a_successful_report_without_pool(
+    installer, monkeypatch, probe_output
+):
+    monkeypatch.setattr(installer.platform, "machine", lambda: "x86_64")
+    installer.Path = Mock()
+    monkeypatch.setattr(installer.os.path, "lexists", lambda _: False)
+    groups = [{"vg_name": "other-pool"}]
+    probe_output.return_value = json.dumps({"report": [{"vg": groups}]})
+    installer.check_install_prerequisites()
+    probe_output.assert_called_once_with("sudo", "vgs", "--reportformat", "json", "-o", "vg_name")
+
+    groups.append({"vg_name": "pool"})
+    probe_output.return_value = json.dumps({"report": [{"vg": groups}]})
+    with pytest.raises(ValueError, match="volume group pool"):
+        installer.check_install_prerequisites()
+    probe_output.return_value = ""
+    with pytest.raises(ValueError):
+        installer.check_install_prerequisites()
+    probe_output.side_effect = subprocess.CalledProcessError(5, "vgs")
+    with pytest.raises(subprocess.CalledProcessError):
+        installer.check_install_prerequisites()

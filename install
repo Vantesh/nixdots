@@ -4,6 +4,7 @@
 import argparse
 import json
 import os
+import platform
 import re
 import shlex
 import subprocess
@@ -27,6 +28,20 @@ MANIFEST = "etc/stark/persistence.json"
 
 def run(*args):
     subprocess.run(args, check=True)
+
+
+def check_install_prerequisites():
+    if platform.machine() != "x86_64":
+        raise ValueError("This installer requires an x86-64 machine.")
+    if not Path("/sys/firmware/efi").is_dir():
+        raise ValueError("Boot the NixOS live system in UEFI mode.")
+    if os.path.lexists("/dev/mapper/cryptroot"):
+        raise ValueError("/dev/mapper/cryptroot is already open. Close it before installing.")
+    # Inactive volume groups need not have a directory in /dev.
+    report = json.loads(seed.output("sudo", "vgs", "--reportformat", "json", "-o", "vg_name"))
+    (groups,) = report["report"]
+    if os.path.lexists("/dev/pool") or any(vg["vg_name"] == "pool" for vg in groups["vg"]):
+        raise ValueError("LVM volume group pool or /dev/pool already exists.")
 
 
 def valid_host(directory):
@@ -96,6 +111,78 @@ def create_host(host):
         raise
     print(f"Saved {directory}. To retry, use ./install --host {host}.")
     return host
+
+
+def block_devices(columns, *devices):
+    return json.loads(seed.output("lsblk", "-Jbdp", "-o", columns, *devices))["blockdevices"]
+
+
+def check_disk_usage(disk):
+    columns = "PATH,TYPE,FSTYPE,MOUNTPOINTS"
+    usage = json.loads(seed.output("sudo", "lsblk", "-Jlp", "-o", columns, disk))["blockdevices"]
+    if not usage or usage[0]["type"] != "disk":
+        raise ValueError("Cannot determine target disk usage.")
+    if any(node["type"] not in ("disk", "part") or any(node["mountpoints"]) for node in usage):
+        raise ValueError("The target has mounts, active swap or dependent devices.")
+    # Disko can destroy the whole group or pool. Probe past stale udev data as well.
+    paths = [node["path"] for node in usage]
+    report = json.loads(seed.output("sudo", "wipefs", "--json", "--output", "TYPE", "--", *paths))
+    types = {node["fstype"] for node in usage}
+    types.update(signature["type"] for signature in report["signatures"])
+    if types & {"LVM2_member", "zfs_member"}:
+        raise ValueError("The target contains an LVM or ZFS member.")
+
+
+def check_target(disk, minimum_gib=0):
+    devices = block_devices("TYPE,MAJ:MIN,DISK-SEQ,SIZE,MODEL,SERIAL", disk)
+    if len(devices) != 1 or devices[0]["type"] != "disk":
+        raise ValueError(f"Configured target is not a whole disk: {disk}")
+    identity = devices[0]
+    if identity["size"] < minimum_gib * GIB:
+        raise ValueError(f"This encrypted layout requires a drive of at least {minimum_gib} GiB.")
+    check_disk_usage(disk)
+    if not identity["maj:min"] or not identity["disk-seq"]:
+        raise ValueError("Cannot identify target disk.")
+    return identity
+
+
+def disk_aliases():
+    aliases = {}
+    for alias in sorted(DISK_IDS.glob("*")):
+        if alias.is_symlink() and re.fullmatch(r"[a-zA-Z0-9_:.+-]+", alias.name):
+            aliases.setdefault(alias.resolve(), alias)
+    return aliases
+
+
+def choose_disk():
+    aliases = disk_aliases()
+    candidates = []
+    for device in block_devices("NAME,TYPE"):
+        if device["type"] != "disk":
+            continue
+        disk = aliases.get(Path(device["name"]))
+        if disk is None:
+            print(f"Skipping {device['name']}: no persistent ID.", file=sys.stderr)
+            continue
+        try:
+            identity = check_target(disk)
+        except (ValueError, subprocess.CalledProcessError) as error:
+            print(f"Skipping {disk}: {error}", file=sys.stderr)
+            continue
+        candidates.append((disk, identity))
+        print(f"{len(candidates)}. {describe_disk(disk, identity)}")
+    if not candidates:
+        raise ValueError("No eligible whole drives with a persistent ID.")
+    selection = input("Choose the drive to erase (number): ")
+    if not re.fullmatch("[0-9]+", selection) or not 1 <= int(selection) <= len(candidates):
+        raise ValueError("Invalid drive selection.")
+    return candidates[int(selection) - 1]
+
+
+def describe_disk(disk, identity):
+    model = identity["model"] or "unknown model"
+    serial = identity["serial"] or "no serial"
+    return f"{disk} — {identity['size'] / GIB:.1f} GiB, {model}, {serial}"
 
 
 @contextmanager
