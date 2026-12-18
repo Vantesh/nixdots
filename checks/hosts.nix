@@ -21,9 +21,28 @@ let
   inherit (host) config;
   home = config.home-manager.users.alice;
   sandbox = builtins.replaceStrings [ "/home/alice" "/etc/brave" ] [ "./alice" "./brave" ];
+  sizesGiB = machine: (import ../installer/target.nix "/dev/vda" "/mnt" 32 machine).sizesGiB;
+  hibernating = host.extendModules {
+    modules = [ { systemd.sleep.settings.Sleep.AllowHibernation = true; } ];
+  };
 in
 {
   backups = import ./backups.nix { inherit pkgs home; };
+
+  swap =
+    assert
+      sizesGiB host == {
+        esp = 5;
+        swap = 8;
+        minimum = 60;
+      };
+    assert
+      sizesGiB hibernating == {
+        esp = 5;
+        swap = 32;
+        minimum = 84;
+      };
+    pkgs.emptyFile;
 
   disable = builtins.seq config.system.build.toplevel.drvPath (
     pkgs.runCommand "disable-apps" { } ''
