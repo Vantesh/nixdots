@@ -37,6 +37,7 @@
   systemd.services.nix-daemon.serviceConfig.CPUWeight = 50;
 
   services = {
+    cloudflare-warp.enable = true;
     smartd = {
       enable = true;
       notifications.systembus-notify.enable = true;
