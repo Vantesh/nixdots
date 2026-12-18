@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest a change to Stark.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the limitation you’ve run into.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: An example command or configuration is welcome.
+    validations:
+      required: true

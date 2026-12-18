@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a problem with Stark.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Report security vulnerabilities privately](https://github.com/Vantesh/stark/security/advisories/new).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: Describe what happened and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the command or configuration that triggers the problem.
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Stark revision
+      description: 'Run `git rev-parse --short HEAD` in the checkout, if available.'
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Include only the relevant lines. Remove secrets and personal information.
+      render: text

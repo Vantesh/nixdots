@@ -74,3 +74,7 @@ A NixOS flake for desktops and headless systems.
     </tr>
   </tbody>
 </table>
+
+<p align="center">
+  <sub>Built in a cave, with a box of flakes.</sub>
+</p>
