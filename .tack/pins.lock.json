@@ -18,7 +18,8 @@
     "nix-index-database": "github:nix-community/nix-index-database",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
     "ponytail": "https://registry.npmjs.org/@dietrichgebert/ponytail/-/{tag}",
-    "preservation": "github:nix-community/preservation"
+    "preservation": "github:nix-community/preservation",
+    "safe-rm": "github:fishingline/safe-rm"
   },
   "appleEmoji": {
     "type": "fixed",
@@ -204,6 +205,19 @@
     "rev": "00be7f7dd1a11ae0605386f2272288de7cf33abe",
     "narHash": "sha256-s/A2rSO2Ndf8Y5yiouesnI/3Zkn9pmVGF2NxFxOUvx8=",
     "lastModified": 1792953443,
+    "public": true
+  },
+  "safe-rm": {
+    "type": "github",
+    "owner": "fishingline",
+    "repo": "safe-rm",
+    "rev": "a9299d6b0bd9053a42c383ffbdbd1b15cb29f074",
+    "narHash": "sha256-chou3NBxs/RZqVJd8oPmlz2LqkZhfpVDKqUspXvU2KY=",
+    "lastModified": 1741538270,
+    "archive": {
+      "hash": "sha256-xfHzzl1HTFp0joJlBIyvH13sNs1HKnUjUmN6e0pnRjc=",
+      "outHash": "sha256-ZXksa/8E2/uPBMcL8ay5yGc7aC0B4YbnzxvCeuZOjTA="
+    },
     "public": true
   }
 }
