@@ -1,6 +1,7 @@
 {
   config,
   profiles,
+  lib,
   pkgs,
   ...
 }:
@@ -38,6 +39,23 @@
 
   services = {
     cloudflare-warp.enable = true;
+    # Both displays are wired to Intel. Resolve the PCI path because wlroots splits on colons.
+    greetd.settings.default_session.command =
+      let
+        greeter = config.services.displayManager.noctalia-greeter;
+      in
+      lib.mkIf greeter.enable (
+        toString (
+          pkgs.writeShellScript "jarvis-greeter" ''
+            gpu=/dev/dri/by-path/pci-0000:00:02.0-card
+            if [[ -c $gpu ]]; then
+              export WLR_DRM_DEVICES="$(${pkgs.coreutils}/bin/readlink -f "$gpu")"
+            fi
+            exec ${lib.getExe' greeter.package "noctalia-greeter-session"} ${lib.escapeShellArgs greeter.extraArgs}
+          ''
+        )
+      );
+
     smartd = {
       enable = true;
       notifications.systembus-notify.enable = true;
