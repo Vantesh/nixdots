@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Perform a fresh install from a NixOS live system."""
 
+import argparse
 import json
 import os
 import re
@@ -46,6 +47,55 @@ def require_host(directory, location):
             f"Invalid host hosts/{directory.name} {location}. "
             f"Expected regular files: {', '.join(HOST['files'])}."
         )
+
+
+def state_version():
+    release = seed.output(
+        *NIX,
+        "eval",
+        "--raw",
+        "--impure",
+        "--expr",
+        'let main = builtins.fetchGit { url = ./.; ref = "main"; }; '
+        'in (import (main + "/.tack") {}).nixpkgs.lib.trivial.release',
+    )
+    if not re.fullmatch(r"\d{2}\.\d{2}", release):
+        raise ValueError("Expected a YY.MM NixOS release on main.")
+    return release
+
+
+def create_host(host):
+    if not re.fullmatch(HOST["hostname"], host):
+        raise ValueError("Invalid hostname.")
+    directory = Path("hosts") / host
+    if os.path.lexists(directory):
+        require_host(directory, "in the live checkout")
+        raise ValueError(f"Host already exists: {host}")
+    if seed.output("git", "ls-tree", "refs/heads/main", "--", directory):
+        raise ValueError(f"Host already exists on main: {host}")
+    user = seed.login_name(input("Login name: "))
+    hardware = seed.output("nixos-generate-config", "--show-hardware-config", "--no-filesystems")
+    release = state_version()
+    directory.mkdir(parents=True)  # Reserve the name; never overwrite an existing host.
+    try:
+        (directory / "hardware.nix").write_text(hardware + "\n")
+        (directory / "default.nix").write_text(
+            f"""{{ profiles, ... }}:
+{{
+  imports = [ profiles.desktop ];
+  stark.user = "{user}";
+  system.stateVersion = "{release}";
+}}
+"""
+        )
+        run("git", "add", "-N", "--", directory)
+    except BaseException:
+        for name in HOST["files"]:
+            (directory / name).unlink(missing_ok=True)
+        directory.rmdir()
+        raise
+    print(f"Saved {directory}. To retry, use ./install --host {host}.")
+    return host
 
 
 @contextmanager
@@ -122,3 +172,24 @@ def saved_hosts():
     if Path("hosts").is_symlink():
         raise ValueError("Cannot install: hosts is a symlink in the live checkout.")
     return sorted(path.name for path in Path("hosts").glob("*") if valid_host(path))
+
+
+def parse_args():
+    hosts = saved_hosts()
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=f"Every install asks which drive to erase. Saved hosts: {', '.join(hosts) or 'none'}.",
+        allow_abbrev=False,
+    )
+    parser.add_argument("--host", help="hostname to install")
+    parser.add_argument("--new", action="store_true", help="generate a new host before installing")
+    args = parser.parse_args()
+    if args.new or args.host in hosts:
+        return args
+    if args.host is None:
+        parser.error("Specify --host NAME to install a saved host or --new to create one.")
+    if re.fullmatch(HOST["hostname"], args.host):
+        directory = Path("hosts") / args.host
+        if os.path.lexists(directory):
+            require_host(directory, "in the live checkout")
+    parser.error(f"Unknown saved host: {args.host!r}. Use --new to create it.")

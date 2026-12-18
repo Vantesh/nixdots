@@ -1,4 +1,7 @@
 import json
+import os
+import shlex
+import subprocess
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from types import ModuleType
@@ -87,3 +90,35 @@ def test_checkout_accepts_unrelated_and_ignored_changes(installer, saved_host):
     with installer.checkout_archive(saved_host) as (_, clone, added):
         assert not added
         assert installer.valid_host(clone / saved_host)
+
+
+def test_checkout_uses_main_plus_new_host_and_never_overwrites(
+    installer, saved_host, tmp_path, monkeypatch
+):
+    (saved_host / "default.nix").write_text("uncommitted")
+    Path("private").touch()
+    with pytest.raises(ValueError, match="Host already exists"):
+        installer.create_host("orion")
+
+    new = Path("hosts/atlas")
+    write_host(new)
+    installer.run("git", "add", "-N", new)
+    popen = subprocess.Popen
+
+    def extract(args, **kwargs):
+        shell = shlex.split(args[-1])
+        return popen(shell[-3:], env=os.environ | {"HOME": str(tmp_path)}, **kwargs)
+
+    with installer.checkout_archive(new) as (_, clone, added):
+        assert added
+        monkeypatch.setattr(subprocess, "Popen", extract)
+        installer.deliver_checkout("/target", "alice", clone)
+        checkout = tmp_path / "Projects/stark"
+        assert (checkout / ".git/index").is_file()
+        assert (checkout / saved_host / "default.nix").read_text() == "{}\n"
+        assert installer.valid_host(checkout / new)
+        assert not (checkout / "private").exists()
+        (checkout / "keep").touch()
+        with pytest.raises(subprocess.CalledProcessError):
+            installer.deliver_checkout("/target", "alice", clone)
+        assert (checkout / "keep").exists()
