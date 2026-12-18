@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Perform a fresh install from a NixOS live system."""
+
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tarfile
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
+
+from installer import seed
+
+NIX = ("nix", "--extra-experimental-features", "nix-command flakes")
+GIB = 1024**3
+ROOT = Path(__file__).resolve().parent
+HOST = json.loads((ROOT / "installer/host.json").read_text())
+if any(not name.endswith(".nix") or "/" in name for name in HOST["files"]):
+    sys.exit("Invalid host filenames in installer/host.json.")
+DISK_IDS = Path("/dev/disk/by-id")
+MANIFEST = "etc/stark/persistence.json"
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def valid_host(directory):
+    return (
+        re.fullmatch(HOST["hostname"], directory.name) is not None
+        and not directory.is_symlink()
+        and directory.is_dir()
+        and all(
+            not (directory / name).is_symlink() and (directory / name).is_file()
+            for name in HOST["files"]
+        )
+    )
+
+
+def require_host(directory, location):
+    if not valid_host(directory):
+        raise ValueError(
+            f"Invalid host hosts/{directory.name} {location}. "
+            f"Expected regular files: {', '.join(HOST['files'])}."
+        )
+
+
+@contextmanager
+def checkout_archive(host_dir):
+    with tempfile.TemporaryDirectory() as temporary:
+        checkout = Path(temporary) / "checkout"
+        run(
+            "git",
+            "clone",
+            "--no-local",
+            "--single-branch",
+            "--branch",
+            "main",
+            "--no-tags",
+            ".",
+            checkout,
+        )
+        origin = subprocess.run(
+            ["git", "config", "--get", "remote.origin.url"],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+        # Do not copy local paths, credentials, or other settings from the live checkout.
+        if re.fullmatch(r"(?:https://|git@)[\w.-]+[/:][\w.-]+/[\w.-]+", origin):
+            run("git", "-C", checkout, "remote", "set-url", "origin", origin)
+        else:
+            run("git", "-C", checkout, "remote", "remove", "origin")
+        if (checkout / "hosts").is_symlink():
+            raise ValueError("Cannot install: hosts is a symlink on main.")
+        added_host = not os.path.lexists(checkout / host_dir)
+        if added_host:
+            source = Path(json.loads(seed.output(*NIX, "flake", "archive", "--json", "."))["path"])
+            require_host(source / host_dir, "in the live archive")
+            run("git", "-C", checkout, f"--work-tree={source}", "add", "-f", "--", host_dir)
+            run("git", "-C", checkout, "restore", "--worktree", "--", host_dir)
+        elif seed.output(
+            "git", "diff", "--name-only", "refs/heads/main", "--", host_dir
+        ) or seed.output("git", "ls-files", "--others", "--exclude-standard", "--", host_dir):
+            raise ValueError(f"{host_dir} differs from local main. Commit the host on main first.")
+        require_host(checkout / host_dir, "on main")
+        source = Path(json.loads(seed.output(*NIX, "flake", "archive", "--json", checkout))["path"])
+        require_host(source / host_dir, "in the main archive")
+        yield source, checkout, added_host
+
+
+def deliver_checkout(target, user, checkout):
+    # Extract as the installed user, then publish without replacing an existing checkout.
+    script = """\
+set -eu
+cd "$HOME"
+mkdir -p Projects
+cd Projects
+stage=$(mktemp -d .stark.XXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+tar -xf - -C "$stage"
+mv -T --update=none-fail -- "$stage" stark
+"""
+    command = "PATH=/nix/var/nix/profiles/system/sw/bin " + shlex.join(
+        ["runuser", "-u", user, "--", "bash", "-c", script]
+    )
+    args = ["sudo", "nixos-enter", "--root", target, "-c", command]
+    with subprocess.Popen(args, stdin=subprocess.PIPE) as extract:
+        assert extract.stdin is not None
+        with tarfile.open(fileobj=extract.stdin, mode="w|") as files:
+            for path in checkout.iterdir():
+                files.add(path, arcname=path.name)
+    if extract.returncode:
+        raise subprocess.CalledProcessError(extract.returncode, args)
+    print("The checkout of main is in ~/Projects/stark.")
+
+
+def saved_hosts():
+    if Path("hosts").is_symlink():
+        raise ValueError("Cannot install: hosts is a symlink in the live checkout.")
+    return sorted(path.name for path in Path("hosts").glob("*") if valid_host(path))
