@@ -64,6 +64,15 @@ def require_host(directory, location):
         )
 
 
+def ram_gib():
+    ram = re.search(
+        r"^MemTotal:\s+([1-9][0-9]*) kB$", Path("/proc/meminfo").read_text(), re.MULTILINE
+    )
+    if not ram:
+        raise ValueError("Cannot determine target RAM.")
+    return (int(ram[1]) + 1024**2 - 1) // 1024**2
+
+
 def state_version():
     release = seed.output(
         *NIX,
@@ -183,6 +192,61 @@ def describe_disk(disk, identity):
     model = identity["model"] or "unknown model"
     serial = identity["serial"] or "no serial"
     return f"{disk} — {identity['size'] / GIB:.1f} GiB, {model}, {serial}"
+
+
+def recheck_target(disk, identity, minimum, labels):
+    if check_target(disk, minimum) != identity:
+        raise ValueError("Disk identity changed; cancelling.")
+    partitions = json.loads(seed.output("lsblk", "-Jlp", "-o", "PATH,PKNAME,PARTLABEL"))
+    target = str(disk.resolve())
+    for part in partitions["blockdevices"]:
+        if part["partlabel"] in labels and part["pkname"] != target:
+            raise ValueError(
+                f"{part['path']} on another drive has partition label {part['partlabel']}. "
+                "Disconnect that drive before installing."
+            )
+
+
+def build_system(plan, source, nix_config, build_link):
+    print("Building the system and Disko script before touching the disk...", flush=True)
+    # Root both outputs and the archived seed code until installation finishes.
+    run(
+        "sudo",
+        "env",
+        "-u",
+        "TMPDIR",
+        nix_config,
+        "nix",
+        "build",
+        "--out-link",
+        build_link,
+        *plan["builds"],
+        source,
+    )
+    if not os.access(plan["script"], os.X_OK):
+        raise ValueError("Missing executable Disko script.")
+    manifest = Path(plan["system"]) / MANIFEST
+    if not manifest.is_file():
+        raise ValueError("Built system is missing its persistence manifest.")
+    seed.persistence_directories(manifest)
+
+
+def confirm_target(host, disk, identity, plan, source, nix_config, build_link):
+    if plan["target"] != str(disk):
+        raise ValueError("Target changed during evaluation.")
+    sizes = plan["sizesGiB"]
+    esp, swap, minimum = sizes["esp"], sizes["swap"], sizes["minimum"]
+    if not all(type(n) is int and n > 0 for n in (esp, swap, minimum)) or minimum <= esp + swap:
+        raise ValueError("Invalid install plan sizes in GiB.")
+    labels = plan["labels"].values()
+    recheck_target(disk, identity, minimum, labels)
+    build_system(plan, source, nix_config, build_link)
+    print(f"This will erase the entire disk:\n{host}: {describe_disk(disk, identity)}")
+    print(f"EFI: {esp} GiB; encrypted swap: {swap} GiB; remaining space goes to Btrfs.")
+    if input(f"Type ERASE to erase {disk}: ") != "ERASE":
+        raise ValueError("Installation cancelled.")
+    check_install_prerequisites()
+    recheck_target(disk, identity, minimum, labels)
 
 
 @contextmanager

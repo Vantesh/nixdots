@@ -215,3 +215,67 @@ def test_lvm_discovery_requires_a_successful_report_without_pool(
     probe_output.side_effect = subprocess.CalledProcessError(5, "vgs")
     with pytest.raises(subprocess.CalledProcessError):
         installer.check_install_prerequisites()
+
+
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [
+        ("layout", "Target changed"),
+        ("sizes", "Invalid install plan sizes"),
+        ("small", "at least 84 GiB"),
+        ("conflict", "atlas-luks"),
+        ("script", "Missing executable Disko script"),
+        ("manifest", "missing its persistence manifest"),
+        ("mode", "Invalid directory mode"),
+        ("path", "Invalid relative directory"),
+        ("cancel", "Installation cancelled"),
+        ("replaced", "identity changed"),
+        ("member", "LVM or ZFS member"),
+    ],
+)
+def test_refuses_unsafe_or_unconfirmed_erase(
+    installer, tmp_path, monkeypatch, probe_output, fault, message, capsys
+):
+    disk = tmp_path / "disk"
+    identity = {
+        "type": "disk",
+        "size": 84 * installer.GIB - (1 if fault == "small" else 0),
+        "maj:min": "1:0",
+        "disk-seq": 1,
+        "model": "test",
+        "serial": "123",
+    }
+    after_build = identity | {"disk-seq": 2} if fault == "replaced" else identity
+    installer.block_devices = Mock(side_effect=[[identity], [after_build]])
+    parent = "/dev/other" if fault == "conflict" else str(disk)
+    part = {"path": "part2", "partlabel": "atlas-luks", "pkname": parent}
+    if fault != "manifest":
+        manifest = tmp_path / installer.MANIFEST
+        manifest.parent.mkdir(parents=True)
+        path = "/../srv" if fault == "path" else "/var/lib/nixos"
+        manifest.write_text(json.dumps({path: "0788" if fault == "mode" else "0755"}))
+
+    plan = {
+        "target": "/dev/other" if fault == "layout" else str(disk),
+        "system": tmp_path,
+        "script": tmp_path / "missing" if fault == "script" else SCRIPT,
+        "builds": ["system.drv^out", "disko.drv^out"],
+        "sizesGiB": {"swap": 32, "esp": 5, "minimum": 37 if fault == "sizes" else 84},
+        "labels": {"luks": "atlas-luks"},
+    }
+
+    partitions = json.dumps({"blockdevices": [part]})
+    signatures = json.dumps({"signatures": [{"type": "ext4"}]})
+    final = disk_usage(part_fs="zfs_member" if fault == "member" else "ext4")
+    probe_output.side_effect = [disk_usage(), signatures, partitions, final, signatures]
+    installer.run = Mock()
+    installer.check_install_prerequisites = lambda: None
+    prompt = Mock(return_value="no" if fault == "cancel" else "ERASE")
+    monkeypatch.setattr("builtins.input", prompt)
+    with pytest.raises(ValueError, match=message):
+        installer.confirm_target("atlas", disk, identity, plan, tmp_path, "", tmp_path / "out")
+    if fault in ("cancel", "replaced", "member"):
+        prompt.assert_called_once_with(f"Type ERASE to erase {disk}: ")
+        assert "EFI: 5 GiB; encrypted swap: 32 GiB" in capsys.readouterr().out
+    else:
+        prompt.assert_not_called()
