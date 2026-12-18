@@ -1,5 +1,6 @@
 {
   "$declared": {
+    "appleEmoji": "https://github.com/samuelngs/apple-emoji-ttf/releases/download/{tag}/AppleColorEmoji-Linux.ttf",
     "disko": "github:nix-community/disko",
     "flake-parts": "github:hercules-ci/flake-parts",
     "fprintd": "gitlab:libfprint/fprintd/v1.94.5?host=gitlab.freedesktop.org",
@@ -14,6 +15,14 @@
     "nix-index-database": "github:nix-community/nix-index-database",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
     "preservation": "github:nix-community/preservation"
+  },
+  "appleEmoji": {
+    "type": "fixed",
+    "url": "https://github.com/samuelngs/apple-emoji-ttf/releases/download/macos-26-20260722-484daf4e/AppleColorEmoji-Linux.ttf",
+    "sha256": "sha256-43x69iZaxKCvbVe8ZehhCad22ZZug0MzRVf2PaSCUW8=",
+    "unpack": "file",
+    "tag": "macos-26-20260722-484daf4e",
+    "version": "26-20260722"
   },
   "disko": {
     "type": "github",

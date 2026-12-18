@@ -35,6 +35,12 @@ type = "fixed"
 tag = "v{version}"
 unpack = "file"
 
+[inputs.desktop.appleEmoji]
+url = "https://github.com/samuelngs/apple-emoji-ttf/releases/download/{tag}/AppleColorEmoji-Linux.ttf"
+type = "fixed"
+tag = "macos-{version}-{commit}"
+unpack = "file"
+
 [inputs.desktop.luciole]
 url = "gh:noctalia-dev/luciole"
 tag = "v{version}"
