@@ -20,7 +20,8 @@
     "noctaliaTemplates": "github:noctalia-dev/community-templates",
     "ponytail": "https://registry.npmjs.org/@dietrichgebert/ponytail/-/{tag}",
     "preservation": "github:nix-community/preservation",
-    "safe-rm": "github:fishingline/safe-rm"
+    "safe-rm": "github:fishingline/safe-rm",
+    "sonora": "github:sonorahq/sonora/stable"
   },
   "appleEmoji": {
     "type": "fixed",
@@ -232,6 +233,15 @@
       "hash": "sha256-xfHzzl1HTFp0joJlBIyvH13sNs1HKnUjUmN6e0pnRjc=",
       "outHash": "sha256-ZXksa/8E2/uPBMcL8ay5yGc7aC0B4YbnzxvCeuZOjTA="
     },
+    "public": true
+  },
+  "sonora": {
+    "type": "github",
+    "owner": "sonorahq",
+    "repo": "sonora",
+    "rev": "3355db2e479ef97b2944370e184a224e5cb02fd8",
+    "narHash": "sha256-6/zLWkUb8BxeLqnXo9X8IK67yKnXBFnDLkqSlmPGLY8=",
+    "lastModified": 1797352643,
     "public": true
   }
 }

@@ -1,0 +1,53 @@
+{
+  mimeDefaults,
+  pins,
+  lib,
+  ...
+}:
+{
+  perSystem = { system, ... }: {
+    packages.sonora = pins.sonora.packages.${system}.default;
+  };
+
+  flake.modules.nixos.desktop = { config, ... }: {
+    nix.settings = lib.mkIf config.apps.sonora {
+      extra-substituters = [ "https://sonora.cachix.org" ];
+      extra-trusted-public-keys = [
+        "sonora.cachix.org-1:qbPeDsvZPbwUWHpQS5Oe0bjz5oHAVscHem+MCzwrc9Q="
+      ];
+    };
+  };
+
+  apps.desktop.sonora =
+    {
+      launchBinding,
+      windowRule,
+      ...
+    }:
+    {
+      imports = [ pins.sonora.homeManagerModules.default ];
+      programs.sonora = {
+        enable = true;
+        settings = {
+          general.font = "Inter";
+          appearance = {
+            theme = "noctalia";
+            adaptive_theme = false;
+          };
+        };
+      };
+      xdg.mimeApps.defaultApplications = mimeDefaults "spotify" "sonora.desktop";
+      # TODO: Switch to Noctalia's Sonora community template once its hook supports settings.toml.
+      programs.noctalia.settings.theme.templates.user.sonora = {
+        input_path = "${pins.noctaliaTemplates}/sonora/sonora.json";
+        output_path = "$XDG_CONFIG_HOME/sonora/themes/noctalia.json";
+      };
+      wayland.windowManager.hyprland.settings = {
+        bind = [ (launchBinding "SUPER + M" "sonora" "Open music player") ];
+        window_rule = [
+          (windowRule "sonora-idle" { class = "^sonora$"; } { idle_inhibit = "focus"; })
+        ];
+      };
+      musicPlayer = "sonora";
+    };
+}
