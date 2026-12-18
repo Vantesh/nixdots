@@ -1,0 +1,62 @@
+name: Tack
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: tack-update
+
+jobs:
+  update:
+    name: Update pins
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      patch: ${{ steps.pins.outputs.patch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+      - name: Refresh pins
+        run: nix shell -f ./.tack nixpkgs.legacyPackages.x86_64-linux.tack -c tack update
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Collect pin changes
+        id: pins
+        run: |
+          git add -- .tack/
+          git diff --cached --binary -- .tack/ > "$RUNNER_TEMP/pins.patch"
+          echo "patch=$(base64 -w0 "$RUNNER_TEMP/pins.patch")" >> "$GITHUB_OUTPUT"
+      - if: steps.pins.outputs.patch != ''
+        run: nix flake check -L
+
+  publish:
+    needs: update
+    if: needs.update.outputs.patch != ''
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Apply checked pin changes
+        env:
+          PATCH: ${{ needs.update.outputs.patch }}
+        run: base64 -d <<< "$PATCH" | git apply --include='.tack/*'
+      - name: Create PR
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: automation/tack-update
+          add-paths: .tack/
+          sign-commits: true
+          commit-message: "chore(deps): update Tack pins"
+          title: "chore(deps): update Tack pins"
+          body: Flake checks passed. Review the pin changes before merging.
