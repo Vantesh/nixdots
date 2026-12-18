@@ -1,0 +1,42 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "theme": {
+    "name": "matugen",
+    "mode": "system"
+  },
+  "animations": true,
+  "session": {
+    "sidebar": "auto",
+    "scrollbar": true,
+    "verbosity": "high",
+    "thinking": "show",
+    "submit_scroll": "bottom",
+    "tps":true,
+    "markdown": "rendered",
+    "grouping": "auto",
+    "image_preview": true
+  },
+  "tabs": {
+    "mode": "on",
+    "layout": "horizontal",
+    "indicators": "status",
+    "scope": "cwd"
+  },
+ "diffs": { "source": "branch", "wrap": "word", "tree": true, "single": false, "view": "auto" },
+  "attention": {
+    "notifications": true,
+    "sound": false,
+    "volume": 0.5
+  },
+  "mouse": true,
+  "prompt": {
+    "editor": true,
+    "image_preview": true,
+    "paste": "full"
+  },
+  "terminal": {
+    "copy": "select",
+    "title": true
+  },
+  "highlights": false
+}

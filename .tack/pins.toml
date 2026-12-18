@@ -63,6 +63,18 @@ type = "fetch"
 url = "gitlab:libfprint/fprintd/v1.94.5?host=gitlab.freedesktop.org"
 type = "fetch"
 
+[inputs.plugins.dcp]
+url = "https://registry.npmjs.org/@tarquinen/opencode-dcp/-/{tag}"
+type = "fixed"
+tag = "opencode-dcp-{version}.tgz"
+tags_from = "https://registry.npmjs.org/@tarquinen/opencode-dcp/latest"
+
+[inputs.plugins.ponytail]
+url = "https://registry.npmjs.org/@dietrichgebert/ponytail/-/{tag}"
+type = "fixed"
+tag = "ponytail-{version}.tgz"
+tags_from = "https://registry.npmjs.org/@dietrichgebert/ponytail/latest"
+
 [tack]
 recomposable = true
 

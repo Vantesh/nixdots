@@ -1,6 +1,7 @@
 {
   "$declared": {
     "appleEmoji": "https://github.com/samuelngs/apple-emoji-ttf/releases/download/{tag}/AppleColorEmoji-Linux.ttf",
+    "dcp": "https://registry.npmjs.org/@tarquinen/opencode-dcp/-/{tag}",
     "disko": "github:nix-community/disko",
     "flake-parts": "github:hercules-ci/flake-parts",
     "fprintd": "gitlab:libfprint/fprintd/v1.94.5?host=gitlab.freedesktop.org",
@@ -14,6 +15,7 @@
     "modern-glass": "github:Demetter/ModernGlass",
     "nix-index-database": "github:nix-community/nix-index-database",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
+    "ponytail": "https://registry.npmjs.org/@dietrichgebert/ponytail/-/{tag}",
     "preservation": "github:nix-community/preservation"
   },
   "appleEmoji": {
@@ -23,6 +25,14 @@
     "unpack": "file",
     "tag": "macos-26-20260722-484daf4e",
     "version": "26-20260722"
+  },
+  "dcp": {
+    "type": "fixed",
+    "url": "https://registry.npmjs.org/@tarquinen/opencode-dcp/-/opencode-dcp-3.2.2.tgz",
+    "sha256": "sha256-3v+/o3oHkYCZj2+Kb4b0ssBPU8ZQ9mflq08DV1RAaTM=",
+    "unpack": "tarball",
+    "tag": "opencode-dcp-3.2.2.tgz",
+    "version": "3.2.2"
   },
   "disko": {
     "type": "github",
@@ -150,6 +160,14 @@
     "rev": "0e38b80e89954d74990f056730ca713b6d95cdd6",
     "narHash": "sha256-Tc0WyYoS6/KxHqm+f/ooxVXN+gkCKskTbI52wMeiFdI=",
     "lastModified": 1797333387
+  },
+  "ponytail": {
+    "type": "fixed",
+    "url": "https://registry.npmjs.org/@dietrichgebert/ponytail/-/ponytail-5.4.0.tgz",
+    "sha256": "sha256-oWoTUZ28TyINVK3MwsEjmc6RGKgV98kz3Wq9sv3S+Pc=",
+    "unpack": "tarball",
+    "tag": "ponytail-5.4.0.tgz",
+    "version": "5.4.0"
   },
   "preservation": {
     "type": "github",
