@@ -9,6 +9,9 @@ nixpkgs-lib = "nixpkgs"
 [inputs.core.nixpkgs]
 url = "nixos:nixos-unstable"
 
+[inputs.core.nixos-hardware]
+url = "gh:NixOS/nixos-hardware"
+
 [inputs.core.lanzaboote]
 url = "gh:nix-community/lanzaboote"
 tag = "v{version}"

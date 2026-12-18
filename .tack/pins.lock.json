@@ -16,6 +16,7 @@
     "mise": "https://github.com/jdx/mise/releases/download/{tag}/mise-{tag}-linux-x64-musl.tar.gz",
     "modern-glass": "github:Demetter/ModernGlass",
     "nix-index-database": "github:nix-community/nix-index-database",
+    "nixos-hardware": "github:NixOS/nixos-hardware",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
     "noctaliaTemplates": "github:noctalia-dev/community-templates",
     "ponytail": "https://registry.npmjs.org/@dietrichgebert/ponytail/-/{tag}",
@@ -183,6 +184,15 @@
     "rev": "994c41041a6b4f1e58d01fe07f69a881553678e7",
     "narHash": "sha256-hhm/mu8BU4J3NYffSz8I7B/NChaKE8M5kbU0f/xFMGY=",
     "lastModified": 1797180189,
+    "public": true
+  },
+  "nixos-hardware": {
+    "type": "github",
+    "owner": "NixOS",
+    "repo": "nixos-hardware",
+    "rev": "30df15cf202a5afb53eb10139ae6b8dc7ab2c920",
+    "narHash": "sha256-9IrIkP24q8lL2Qz/8d5hYRzlhDS9XdkPXGpvbwTc368=",
+    "lastModified": 1797081500,
     "public": true
   },
   "nixpkgs": {

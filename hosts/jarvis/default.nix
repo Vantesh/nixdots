@@ -1,0 +1,22 @@
+{
+  config,
+  profiles,
+  pkgs,
+  ...
+}:
+{
+  imports = [
+    profiles.desktop
+    profiles.personal
+    profiles.agents
+    ./monitors.nix
+    ./power.nix
+  ];
+
+  system.stateVersion = "27.05";
+  boot = {
+    kernelPackages = pkgs.linuxPackages_latest;
+    zswap.maxPoolPercent = 20;
+
+  };
+}
