@@ -279,3 +279,66 @@ def test_refuses_unsafe_or_unconfirmed_erase(
         assert "EFI: 5 GiB; encrypted swap: 32 GiB" in capsys.readouterr().out
     else:
         prompt.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("wrong", "message"),
+    [
+        ("root", "Wrong mount: /target"),
+        ("home", "Wrong mount: /target/home"),
+        ("nix", "Wrong mount: /target/nix"),
+        ("other_pool", "Unexpected pool volume at /target/home"),
+        ("boot", "/dev/vdb1 is not on the selected drive"),
+        ("pool", "pool-root is not on the selected drive"),
+        ("swap", "/dev/pool/swap is not on the selected drive"),
+        ("unencrypted", "/dev/pool/swap is not on the selected drive"),
+        ("inactive", "Expected active swap"),
+    ],
+)
+def test_refuses_wrong_mounts_before_writing(installer, tmp_path, monkeypatch, wrong, message):
+    pool = tmp_path / "pool-root"
+    pool.touch()
+    monkeypatch.setattr(installer.seed, "POOL_DEVICE", pool)
+    esp = "/dev/vdb1" if wrong == "boot" else "/dev/vda1"
+    mounts = {
+        "/target": "tmpfs / tmpfs",
+        "/target/home": f"btrfs /@home {pool}",
+        "/target/nix": f"btrfs /@nix {pool}",
+        "/target/boot": f"vfat / {esp}",
+    }
+    faults = {
+        "root": {"/target": f"btrfs / {pool}"},
+        "home": {"/target/home": mounts["/target/nix"]},
+        "nix": {"/target/nix": mounts["/target/home"]},
+        "other_pool": {"/target/home": f"btrfs /@home {SCRIPT}"},
+    }
+    mounts.update(faults.get(wrong, {}))
+    selected = {"type": "disk", "maj:min": "252:0", "disk-seq": 1}
+    other = {"type": "disk", "maj:min": "252:16", "disk-seq": 2}
+    labels = {"ESP": "atlas-esp", "luks": "atlas-luks"}
+    crypt = {"type": "crypt", "maj:min": "253:0"}
+    luks = {"type": "part", "partlabel": labels["luks"]}
+    swap = {"type": "lvm", "mountpoints": [None] if wrong == "inactive" else ["[SWAP]"]}
+    # Even the other drive has plausible labels and the expected encryption stack.
+    chains = {
+        esp: [{"type": "part", "partlabel": labels["ESP"]}, other if wrong == "boot" else selected],
+        str(pool): [{"type": "lvm"}, crypt, luks, other if wrong == "pool" else selected],
+        installer.seed.SWAP_DEVICE: [swap, crypt, luks, other if wrong == "swap" else selected],
+    }
+    if wrong == "unencrypted":
+        chains[installer.seed.SWAP_DEVICE].remove(crypt)
+
+    def probe(args, **kwargs):
+        if args[0] == "findmnt":
+            return mounts[str(args[args.index("-M") + 1])]
+        assert args[0] == "lsblk"
+        return json.dumps({"blockdevices": chains[args[-1]]})
+
+    monkeypatch.setattr(subprocess, "check_output", probe)
+    installer.run = Mock()
+    plan = {"script": "disko", "labels": labels}
+    with pytest.raises(ValueError, match=message):
+        installer.install_system(Path("/target"), "alice", tmp_path, None, "", plan, selected)
+    installer.run.assert_any_call("sudo", "disko", "--yes-wipe-all-disks")
+    for call in installer.run.call_args_list:
+        assert "nixos-install" not in call.args

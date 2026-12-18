@@ -319,6 +319,91 @@ mv -T --update=none-fail -- "$stage" stark
     print("The checkout of main is in ~/Projects/stark.")
 
 
+def install(host, disk, identity):
+    host_dir = Path("hosts") / host
+    with (
+        checkout_archive(host_dir) as (source, checkout, added_host),
+        tempfile.TemporaryDirectory() as temp,
+    ):
+        for required in ("installer/seed.py", "installer/state.json"):
+            if not (source / required).is_file():
+                raise ValueError(f"Missing {required} on main. Update main before installing.")
+        target = Path(f"/run/{host}-install.{Path(temp).name}")
+        profile = f"{source}#nixosConfigurations.{host}"
+        ram = ram_gib()
+        print(f"Detected RAM (rounded up): {ram} GiB")
+        apply = f'import {source}/installer/target.nix "{disk}" "{target}" {ram}'
+        plan = json.loads(seed.output(*NIX, "eval", "--json", profile, "--apply", apply))
+        user = seed.login_name(plan["user"])
+        nix_config = "\n".join(
+            [
+                "NIX_CONFIG=experimental-features = nix-command flakes",
+                "extra-substituters = " + " ".join(plan["substituters"]),
+                "extra-trusted-public-keys = " + " ".join(plan["keys"]),
+            ]
+        )
+        confirm_target(host, disk, identity, plan, source, nix_config, Path(temp) / "result")
+        install_system(target, user, source, checkout, nix_config, plan, identity)
+        if added_host:
+            print(f"{host_dir}/ is staged in the installed checkout. Commit it when ready.")
+        print("Installation complete. Reboot when ready.")
+
+
+def check_ancestry(device, types, label, identity):
+    columns = "TYPE,MAJ:MIN,DISK-SEQ,PARTLABEL,MOUNTPOINTS"
+    chain = json.loads(seed.output("lsblk", "-Jsl", "-o", columns, device))["blockdevices"]
+    if (
+        [node["type"] for node in chain] != types
+        or chain[-2]["partlabel"] != label
+        or chain[-1]["maj:min"] != identity["maj:min"]
+        or chain[-1]["disk-seq"] != identity["disk-seq"]
+    ):
+        raise ValueError(f"{device} is not on the selected drive's {label} partition.")
+    return chain
+
+
+def verify_mounts(target, identity, labels):
+    device = seed.check_target_mounts(target)
+    esp = seed.mount_source(target / "boot", "vfat", "/")
+    check_ancestry(esp, ["part", "disk"], labels["ESP"], identity)
+    encrypted = ["lvm", "crypt", "part", "disk"]
+    pool = check_ancestry(device, encrypted, labels["luks"], identity)
+    swap = check_ancestry(seed.SWAP_DEVICE, encrypted, labels["luks"], identity)
+    if pool[1]["maj:min"] != swap[1]["maj:min"] or swap[0]["mountpoints"] != ["[SWAP]"]:
+        raise ValueError("Expected active swap in the same encrypted pool as /nix and /home.")
+
+
+def install_system(target, user, source, checkout, nix_config, plan, identity):
+    print(f"Mounting the target at {target}...")
+    run("sudo", "mkdir", "-m", "0700", target)
+    run("sudo", plan["script"], "--yes-wipe-all-disks")
+    verify_mounts(target, identity, plan["labels"])
+    print("Installing the prebuilt system on the target disk...")
+    system = plan["system"]
+    run(
+        "sudo",
+        "env",
+        f"TMPDIR={target}/nix",
+        nix_config,
+        "nixos-install",
+        "--root",
+        target,
+        "--system",
+        system,
+        "--no-channel-copy",
+    )
+    run("sudo", "nixos-enter", "--root", target, "-c", f"passwd {user}")
+    run(
+        "sudo",
+        sys.executable,
+        source / "installer/seed.py",
+        user,
+        target,
+        Path(system) / MANIFEST,
+    )
+    deliver_checkout(target, user, checkout)
+
+
 def saved_hosts():
     if Path("hosts").is_symlink():
         raise ValueError("Cannot install: hosts is a symlink in the live checkout.")
@@ -344,3 +429,29 @@ def parse_args():
         if os.path.lexists(directory):
             require_host(directory, "in the live checkout")
     parser.error(f"Unknown saved host: {args.host!r}. Use --new to create it.")
+
+
+def main():
+    os.chdir(ROOT)
+    args = parse_args()
+    check_install_prerequisites()
+    diff = ["git", "diff", "--quiet", "refs/heads/main", "--", "install", "installer"]
+    if subprocess.run(diff, check=False).returncode:
+        raise ValueError(
+            "The installer must match local main. Commit the configuration together first."
+        )
+    if args.new:
+        host = create_host(args.host if args.host is not None else input("New hostname: "))
+    else:
+        host = args.host
+    disk, identity = choose_disk()
+    install(host, disk, identity)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("Installation interrupted.")
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))
