@@ -75,6 +75,14 @@ type = "fixed"
 tag = "ponytail-{version}.tgz"
 tags_from = "https://registry.npmjs.org/@dietrichgebert/ponytail/latest"
 
+[inputs.skills.context7]
+url = "gh:upstash/context7"
+type = "fetch"
+
+[inputs.skills.matt-skills]
+url = "gh:mattpocock/skills"
+type = "fetch"
+
 [tack]
 recomposable = true
 

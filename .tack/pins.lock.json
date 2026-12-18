@@ -1,6 +1,7 @@
 {
   "$declared": {
     "appleEmoji": "https://github.com/samuelngs/apple-emoji-ttf/releases/download/{tag}/AppleColorEmoji-Linux.ttf",
+    "context7": "github:upstash/context7",
     "dcp": "https://registry.npmjs.org/@tarquinen/opencode-dcp/-/{tag}",
     "disko": "github:nix-community/disko",
     "flake-parts": "github:hercules-ci/flake-parts",
@@ -11,6 +12,7 @@
     "lez-x86_64": "https://github.com/fxrdhan/lez/releases/download/{tag}/lez_x86_64-unknown-linux-musl.tar.gz",
     "libfprint": "gitlab:libfprint/libfprint/v1.94.10?host=gitlab.freedesktop.org",
     "luciole": "github:noctalia-dev/luciole",
+    "matt-skills": "github:mattpocock/skills",
     "mise": "https://github.com/jdx/mise/releases/download/{tag}/mise-{tag}-linux-x64-musl.tar.gz",
     "modern-glass": "github:Demetter/ModernGlass",
     "nix-index-database": "github:nix-community/nix-index-database",
@@ -25,6 +27,19 @@
     "unpack": "file",
     "tag": "macos-26-20260722-484daf4e",
     "version": "26-20260722"
+  },
+  "context7": {
+    "type": "github",
+    "owner": "upstash",
+    "repo": "context7",
+    "rev": "927e4d467e5872c940a6425d4a061998942f517d",
+    "narHash": "sha256-BK7TXTmXNsNr0G6jYk2r4E+zXLdFzAMImcn5A7C9+O8=",
+    "lastModified": 1797518689,
+    "archive": {
+      "hash": "sha256-67RvfmnkNMK36cPk+2esJCRZPrPGc2MhJl8ndFoUVEg=",
+      "outHash": "sha256-MgbN+rD/03GiF24xcPLjLddaVhawLt4LTXQRQ9ZnHZk="
+    },
+    "public": true
   },
   "dcp": {
     "type": "fixed",
@@ -123,6 +138,19 @@
     "public": true,
     "tag": "v1.2.0",
     "version": "1.2.0"
+  },
+  "matt-skills": {
+    "type": "github",
+    "owner": "mattpocock",
+    "repo": "skills",
+    "rev": "61703f8f71d668e40369940cc95e0d758d02e67b",
+    "narHash": "sha256-DyMKTrOgl2y2Zzw8jMeSJmXpaeDROrUUjrPlN+H3fsM=",
+    "lastModified": 1797499423,
+    "archive": {
+      "hash": "sha256-iFABozZHd6WFQrNGsje7bqmDkA35oxZ7DYnMul1xhh0=",
+      "outHash": "sha256-VBznlLyaA2VUGI+8/QlrZaC3J+DNLgKhyRw1onlaySY="
+    },
+    "public": true
   },
   "mise": {
     "type": "fixed",
