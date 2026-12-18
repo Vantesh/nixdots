@@ -14,6 +14,7 @@
   ];
 
   system.stateVersion = "27.05";
+  virtualisation.docker.rootless.enable = true;
 
   nix = {
     daemonCPUSchedPolicy = "batch";
@@ -34,4 +35,6 @@
   };
 
   systemd.services.nix-daemon.serviceConfig.CPUWeight = 50;
+
+  programs.nix-ld.enable = true; # Prebuilt Python wheels can require the standard dynamic linker.
 }
