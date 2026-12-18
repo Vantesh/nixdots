@@ -36,5 +36,12 @@
 
   systemd.services.nix-daemon.serviceConfig.CPUWeight = 50;
 
+  services = {
+    smartd = {
+      enable = true;
+      notifications.systembus-notify.enable = true;
+    };
+  };
+
   programs.nix-ld.enable = true; # Prebuilt Python wheels can require the standard dynamic linker.
 }
