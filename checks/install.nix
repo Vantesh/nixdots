@@ -1,0 +1,256 @@
+let
+  pins = import ../.tack { };
+  pkgs = pins.nixpkgs.legacyPackages.x86_64-linux;
+  inherit (pkgs) lib;
+  disk = {
+    size = 65536;
+    driveConfig.deviceExtraOpts.serial = "target";
+  };
+  ramGiB = 6;
+  # Populate the offline guest store with the target's build dependencies.
+  target = pins.nixpkgs.lib.nixosSystem {
+    system = "x86_64-linux";
+    modules = [
+      (import ../modules/system/storage { inherit pins; }).flake.modules.nixos.system
+      (import ../modules/system/boot.nix { inherit pins; }).flake.modules.nixos.system
+      (import ../modules/system/nix.nix).flake.modules.nixos.system
+      (import ./installGuest.nix { inherit pins; }).flake.modules.nixos.desktop
+      pins.home-manager.nixosModules.home-manager
+      (pins.nixpkgs.outPath + "/nixos/modules/profiles/qemu-guest.nix")
+      {
+        config = {
+          disko.devices.disk.main.device = lib.mkForce "/dev/disk/by-id/virtio-target";
+          disko.devices.lvm_vg.pool.lvs.swap.size = "${toString ramGiB}G";
+          networking.hostName = "atlas";
+          system.stateVersion = lib.trivial.release;
+          users.users.alice = {
+            isNormalUser = true;
+            extraGroups = [ "wheel" ];
+            shell = pkgs.fish;
+          };
+        };
+      }
+    ];
+  };
+  inherit (target.config.system.build) toplevel destroyFormatMount;
+  source = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../.tack
+      ../flake.nix
+      ../install
+      ../installer
+      ../modules/core/hosts.nix
+      ../modules/core/home.nix
+      ../modules/system/storage
+      ../modules/system/boot.nix
+      ../modules/system/nix.nix
+    ];
+  };
+  guest.virtualisation = {
+    diskImage = null;
+    emptyDiskImages = [ disk ];
+    useEFIBoot = true;
+    directBoot.enable = false;
+    # Even an unmounted virtio-fs device blocks hibernation.
+    sharedDirectories = lib.mkForce { };
+    memorySize = 2048;
+  };
+in
+pkgs.testers.runNixOSTest {
+  name = "fresh-install";
+  nodes = {
+    first = guest;
+    second = guest;
+    live = {
+      virtualisation = {
+        diskImage = null;
+        useEFIBoot = true;
+        writableStore = true;
+        memorySize = ramGiB * 1024;
+        cores = 4;
+        emptyDiskImages = [
+          disk
+          {
+            size = 64;
+            driveConfig.deviceExtraOpts.serial = "keep";
+          }
+        ];
+        additionalPaths = [
+          toplevel
+          destroyFormatMount
+          pkgs.stdenvNoCC
+          pkgs.makeBinaryWrapper
+          pkgs.lndir
+          pkgs.shellcheck-minimal
+          pkgs.perlPackages.ConfigIniFiles
+          pkgs.perlPackages.FileSlurp
+          pins.nixpkgs.outPath
+          pins.disko.outPath
+          pins.home-manager.outPath
+          pins.preservation.outPath
+          pins.flake-parts.outPath
+          pins.lanzaboote.outPath
+        ]
+        ++ target.config.system.checks;
+      };
+      nix.settings = {
+        substituters = lib.mkForce [ ];
+        experimental-features = [
+          "nix-command"
+          "flakes"
+        ];
+      };
+      environment.systemPackages = with pkgs; [
+        git
+        (python3.withPackages (ps: [ ps.pexpect ]))
+        cryptsetup
+        lvm2
+        btrfs-progs
+        nixos-install-tools
+      ];
+    };
+  };
+  testScript = ''
+    from datetime import timedelta
+    live.wait_for_unit("multi-user.target")
+    live.succeed(r"""
+      set -eu
+      cp -r ${source} /root/project
+      cd /root/project
+      chmod -R u+w .
+      cp ${./installGuest.nix} modules/desktop.nix
+      git init -b main
+      git add .
+      git -c user.name=test -c user.email=test@example.org commit -m fixture
+      echo untouched >/dev/disk/by-id/virtio-target
+      python3 - <<'PY'
+    import pexpect, subprocess, sys
+    from pathlib import Path
+
+    target = "/dev/disk/by-id/virtio-target"
+    keep = "/dev/disk/by-id/virtio-keep"
+
+    def start(new=False):
+        command = "./install --new --host atlas" if new else "./install --host atlas"
+        p = pexpect.spawn(command, encoding="utf8", timeout=240)
+        p.setwinsize(50, 240)
+        p.logfile_read = sys.stdout
+        if new:
+            p.expect("Login name:")
+            p.sendline("alice")
+        p.expect(r"(\d+)\. " + target + " ")
+        number = p.match[1]
+        p.expect("Choose the drive")
+        p.sendline(number)
+        p.expect("atlas: " + target + " ")
+        p.expect("Type ERASE to erase " + target + ":")
+        return p
+
+    def snapshot():
+        # The default PV label and metadata precede the first data extent.
+        with open(target, "rb") as disk:
+            return disk.read(4 * 1024**2), subprocess.check_output(["sha256sum", keep])
+
+    def refused(p, reply, message):
+        before = snapshot()
+        p.sendline(reply)
+        p.expect(message)
+        p.expect(pexpect.EOF)
+        p.close()
+        assert p.exitstatus == 1
+        assert snapshot() == before
+        assert not Path(target + "-part1").exists()
+
+    refused(start(new=True), "", "Installation cancelled")
+    p = start()
+    subprocess.run(["vgcreate", "pool", keep], check=True)
+    subprocess.run(["lvcreate", "-an", "-Zn", "-L8M", "-n", "root", "pool"], check=True)
+    assert not Path("/dev/pool").exists()
+    refused(p, "ERASE", "LVM volume group pool")
+    with open(target, "rb") as disk:
+        assert disk.read(10) == b"untouched\n"
+    subprocess.run(["vgrename", "pool", "other"], check=True)
+    p = start()
+    subprocess.run(["vgextend", "other", target], check=True)
+    refused(p, "ERASE", "LVM or ZFS member")
+    subprocess.run(["vgreduce", "other", target], check=True)
+    subprocess.run(["pvremove", target], check=True)
+    subprocess.run(["udevadm", "settle"], check=True)
+    before = subprocess.check_output(["sha256sum", keep])
+    p = start()
+    p.sendline("ERASE")
+    for _ in range(2):
+        p.expect("Enter password for .*?: ")
+        p.sendline("fixture")
+    for _ in range(4):
+        p.expect("[Pp]assword: ")
+        p.sendline("Test-guest-782!")
+    p.expect("Installation complete")
+    p.expect(pexpect.EOF)
+    p.close()
+    assert p.exitstatus == 0
+    assert subprocess.check_output(["sha256sum", keep]) == before
+    PY
+      cryptsetup isLuks /dev/disk/by-id/virtio-target-part2
+      cd /run/atlas-install.*
+      test "$(findmnt -nr -M "$PWD" -o FSTYPE)" = tmpfs
+      if mountpoint -q persist || mountpoint -q var/tmp; then exit 1; fi
+      touch etc/seed
+      mount --mkdir -o subvolid=5 /dev/pool/root /mnt
+      cd /mnt
+      test "$(echo @*)" = "@home @nix @persist @tmp"
+      test -s @persist/.required
+    """, timeout=timedelta(minutes=10))
+    def identity(prefix: str) -> str:
+        return f"cat {prefix}/etc/machine-id; grep '^alice:' {prefix}/etc/passwd {prefix}/etc/shadow -h | sha256sum"
+
+    seeded = live.succeed(identity("/mnt/@persist"))
+    live.succeed("umount /mnt")
+    previous = live
+    for current, marker in [(first, "seed"), (second, "first")]:
+        previous.shutdown()
+        (previous.state_dir / "empty0.qcow2").rename(current.state_dir / "empty0.qcow2")
+        current.start()
+        current.wait_for_unit("multi-user.target", timeout=timedelta(seconds=90))
+        current.succeed(f"""
+          set -eu
+          test "$(hostname)" = atlas
+          systemctl is-active nix-gc.timer
+          systemctl is-active nix-optimise.timer
+          grep '^install:' /run/current-system/stark-source
+          test "$(findmnt -nr -M / -o FSTYPE)" = tmpfs
+          test "$(findmnt -nr -M /tmp -o FSTYPE)" = tmpfs
+          test "$(findmnt -nr -M /home -o FSROOT)" = /@home
+          test "$(findmnt -nr -M /nix -o FSROOT)" = /@nix
+          test "$(findmnt -nr -M /persist -o FSROOT)" = /@persist
+          test "$(findmnt -nr -M /var/tmp -o FSROOT)" = /@tmp
+          test "$(readlink -f /dev/pool/swap)" = "$(readlink -f $(swapon --noheadings --show=NAME))"
+          test "$(lsblk -bdno SIZE /dev/pool/swap)" = "${toString (ramGiB * 1024 * 1024 * 1024)}"
+          grep -q "$(lsblk -bdno SIZE /dev/pool/swap)" /persist/installation.json
+          grep -q '"/var/lib/nixos"' /etc/stark/persistence.json
+          test -s /persist/.required
+          while read -r path; do test -s "/persist/$path"; done </persist/.required
+          cd /home/alice/Projects/stark
+          test "$(stat -c %U .)" = alice
+          runuser -u alice -- git diff --cached --name-only | grep '^hosts/atlas/default.nix$'
+          test ! -e /etc/{marker}
+        """)
+        assert current.succeed(identity("")) == seeded
+        if current is first:
+            current.succeed("""
+              set -eu
+              profile=/nix/var/nix/profiles/system
+              before=$(readlink -f "$profile")
+              systemctl start nix-gc.service
+              test "$(readlink -f "$profile")" = "$before"
+              test -x "$before/bin/switch-to-configuration"
+            """)
+            current.succeed("touch /etc/first")
+            current.execute("systemctl hibernate >&2 &", check_return=False)
+            current.wait_for_shutdown(timeout=timedelta(seconds=90))
+            current.start()
+            current.succeed("test -f /etc/first")
+        previous = current
+  '';
+}
