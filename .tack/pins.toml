@@ -46,6 +46,10 @@ url = "gh:noctalia-dev/luciole"
 tag = "v{version}"
 exclude_follow = ["nixpkgs"]
 
+[inputs.desktop.noctaliaTemplates]
+url = "gh:noctalia-dev/community-templates"
+type = "fetch"
+
 [inputs.desktop.modern-glass]
 url = "gh:Demetter/ModernGlass"
 type = "fetch"

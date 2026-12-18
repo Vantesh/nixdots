@@ -17,6 +17,7 @@
     "modern-glass": "github:Demetter/ModernGlass",
     "nix-index-database": "github:nix-community/nix-index-database",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
+    "noctaliaTemplates": "github:noctalia-dev/community-templates",
     "ponytail": "https://registry.npmjs.org/@dietrichgebert/ponytail/-/{tag}",
     "preservation": "github:nix-community/preservation",
     "safe-rm": "github:fishingline/safe-rm"
@@ -189,6 +190,19 @@
     "rev": "0e38b80e89954d74990f056730ca713b6d95cdd6",
     "narHash": "sha256-Tc0WyYoS6/KxHqm+f/ooxVXN+gkCKskTbI52wMeiFdI=",
     "lastModified": 1797333387
+  },
+  "noctaliaTemplates": {
+    "type": "github",
+    "owner": "noctalia-dev",
+    "repo": "community-templates",
+    "rev": "a86865816f37812fd2838dea73a7b859d2b34832",
+    "narHash": "sha256-Wc5LnxAbM6Mk4tmAsotbnnuJ9JsXchkyF72T8AVvNaY=",
+    "lastModified": 1797540955,
+    "archive": {
+      "hash": "sha256-nrJ3UOWY1sYc8E176jkSAtM9sxGI3957O2vYw0DWmXM=",
+      "outHash": "sha256-uGtXtJ2BaK6OKMMxW5PzC6F+1wWMgJDvhu9ZLnPXK8w="
+    },
+    "public": true
   },
   "ponytail": {
     "type": "fixed",
